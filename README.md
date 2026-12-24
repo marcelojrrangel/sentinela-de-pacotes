@@ -3,6 +3,8 @@
 Analisador de cadeia de suprimentos de software para projetos Node.js (NPM), Python (PyPI)
 e .NET (NuGet), consultando a base de vulnerabilidades [OSV](https://api.osv.dev) e
 classificando o risco com um semáforo (verde / amarelo / vermelho) no terminal e em JSON.
+Para cada pacote vulnerável, sugere a versão corrigida e o comando de atualização do
+ecossistema, ordenando os reparos por severidade (CVSS/OSV).
 
 ## Visão
 
@@ -16,13 +18,32 @@ O **Vigia Supply Chain** lê o inventário de dependências de um projeto:
 - Extensões do VS Code instaladas
 
 Depois consulta a API `api.osv.dev/v1/querybatch` (enviando nome, ecossistema e versão de
-cada pacote) para verificar vulnerabilidades conhecidas, busca o `summary` de cada ID
-encontrado em `GET /v1/vulns/{id}` (com cache em memória) e emite um relatório simples com
-classificação de risco por semáforo. Os ecossistemas enviados à OSV são `npm`, `PyPI` e
-`NuGet`.
+cada pacote) para verificar vulnerabilidades conhecidas, busca o detalhe de cada ID
+encontrado em `GET /v1/vulns/{id}` (com cache em memória) e emite um relatório com
+classificação de risco por semáforo e top 10 reparos ordenados por severidade. Os
+ecossistemas enviados à OSV são `npm`, `PyPI` e `NuGet`.
 
 Objetivo: detecção rápida de dependências vulneráveis antes de entregar código em produção,
 sem segredos nem chaves de API (a OSV é pública e não requer autenticação).
+
+## Sugestões de reparo e severidade
+
+Para cada pacote vulnerável o relatório mostra:
+
+- **Versão atual** (`versao` no JSON)
+- **Versão segura sugerida** (`versao_segura_sugerida`), extraída de
+  `affected[].ranges[].events[].fixed` quando existe correção publicada
+- **Comando de atualização** (`comando_atualizacao`) conforme o ecossistema:
+  - npm: `npm install pacote@versao`
+  - PyPI: `pip install pacote==versao`
+  - NuGet: `dotnet add package Pacote --version versao`
+- **Sem correção publicada** (`sem_correcao_publicada: true`) com
+  `mitigacao` genérica quando a OSV não informa uma versão corrigida
+
+Quando um pacote tem várias vulnerabilidades, a versão segura sugerida é a maior entre as
+versões corrigidas necessárias para resolver todas elas. As vulnerabilidades e os pacotes
+são ordenados por severidade usando `severity`/CVSS da OSV (CVSS v2.0, v3.0, v3.1 e v4.0)
+e, como fallback, `database_specific.severity`. O terminal exibe o **top 10 reparos**.
 
 ## Arquitetura
 
@@ -36,11 +57,16 @@ vigia-supply-chain/
 │   ├── nuget_test.go     # testes dos parsers .NET com fixtures
 │   └── testdata/nuget/   # fixtures packages.lock.json e Sample.csproj
 ├── internal/osv/
-│   ├── osv.go           # cliente da API api.osv.dev/v1/querybatch (npm, PyPI, NuGet)
+│   ├── osv.go           # cliente da API api.osv.dev/v1/querybatch e /v1/vulns/{id}
+│   ├── reparo.go        # extração de affected.ranges.events.fixed
+│   ├── severidade.go    # severidade/CVSS (v2, v3 e v4) e fallback database_specific
 │   └── osv_test.go
 ├── internal/relatorio/
-│   ├── relatorio.go     # semaforo verde/amarelo/vermelho, impressao terminal e JSON
+│   ├── relatorio.go     # semaforo, reparos, ordenacao, impressao terminal e JSON
 │   └── relatorio_test.go
+├── internal/versao/
+│   ├── versao.go        # comparacao de versoes npm/NuGet (semver) e PyPI (PEP 440)
+│   └── versao_test.go
 ├── go.mod
 └── README.md
 ```
@@ -50,9 +76,11 @@ Camadas:
 - `cmd/vigia`: orquestração da linha de comando (flags, chamada sequencial das camadas).
 - `internal/inventario`: parsers de lockfiles NPM/PyPI/NuGet, `.csproj` e lista de extensões do VS Code.
 - `internal/osv`: cliente HTTP para `POST /v1/querybatch` e `GET /v1/vulns/{id}` da OSV,
-  com cache em memória dos sumários.
-- `internal/relatorio`: classificação do semáforo com base no total de vulnerabilidades e
-  impressão colorida no terminal ou JSON no stdout.
+  com cache em memória dos detalhes, extração de versões corrigidas e classificação de severidade.
+- `internal/relatorio`: classificação do semáforo com base no total de vulnerabilidades,
+  consolidação de reparos/comandos, ordenação por severidade e impressão colorida no terminal
+  ou JSON no stdout.
+- `internal/versao`: comparação de versões para escolher a correção correta em cada ramo.
 
 ### Classificação do semáforo
 
@@ -66,6 +94,8 @@ Camadas:
 
 - [x] Esqueleto do projeto (go.mod, cmd, internal, testes, README)
 - [x] Suporte a .NET/NuGet: `packages.lock.json` e fallback para `.csproj` (`PackageReference`)
+- [x] Sugestões de reparo: versão corrigida (OSV `fixed`), comando por ecossistema,
+  mitigação genérica e ordenação por severidade/CVSS
 - [ ] CLI robusta: flag -saida para escrever arquivo de relatório
 - [ ] Suporte a `package.json` (dependências diretas + devDependencies)
 - [ ] Suporte a `Pipfile.lock` e `poetry.lock`

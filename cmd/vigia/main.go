@@ -58,22 +58,29 @@ func main() {
 			idsUnicos = append(idsUnicos, v.ID)
 		}
 	}
-	sumarios, err := client.BuscarSumarios(idsUnicos)
+	detalhes, err := client.BuscarDetalhes(idsUnicos)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "aviso: falha ao obter sumarios OSV: %v\n", err)
+		fmt.Fprintf(os.Stderr, "aviso: falha ao obter detalhes OSV: %v\n", err)
 	}
 
 	pacotesResumo := make([]relatorio.PacoteResumo, 0, len(pacotesOSV))
 	for i, p := range pacotesOSV {
 		vulnsResumo := make([]relatorio.VulnerabilidadeResumo, 0, len(vulns[i]))
 		for _, v := range vulns[i] {
-			sumario := sumarios[v.ID]
+			detalhe := detalhes[v.ID]
+			sumario := detalhe.Summary
 			if sumario == "" {
 				sumario = v.Sumario
 			}
+			classificacao := osv.ClassificarSeveridade(detalhe)
+			versaoCorrigida := osv.ExtrairVersaoCorrigida(detalhe, p.Ecossistema, p.Nome, p.Versao)
 			vulnsResumo = append(vulnsResumo, relatorio.VulnerabilidadeResumo{
-				ID:      v.ID,
-				Sumario: sumario,
+				ID:              v.ID,
+				Sumario:         sumario,
+				Severidade:      classificacao.Rotulo,
+				PontuacaoCVSS:   classificacao.Pontuacao,
+				VetorCVSS:       classificacao.Vetor,
+				VersaoCorrigida: versaoCorrigida,
 			})
 		}
 		pacotesResumo = append(pacotesResumo, relatorio.PacoteResumo{

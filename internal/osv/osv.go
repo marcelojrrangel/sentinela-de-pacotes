@@ -16,14 +16,14 @@ type Cliente struct {
 	HTTP    *http.Client
 
 	mu    sync.Mutex
-	cache map[string]string
+	cache map[string]VulnerabilidadeDetalhe
 }
 
 func NewClient() *Cliente {
 	return &Cliente{
 		BaseURL: "https://api.osv.dev",
 		HTTP:    http.DefaultClient,
-		cache:   make(map[string]string),
+		cache:   make(map[string]VulnerabilidadeDetalhe),
 	}
 }
 
@@ -54,6 +54,48 @@ type resultado struct {
 type vulnerabilidade struct {
 	ID      string `json:"id"`
 	Sumario string `json:"summary"`
+}
+
+// Severidade representa uma entrada do campo severity da OSV.
+type Severidade struct {
+	Tipo      string `json:"type"`
+	Pontuacao string `json:"score"`
+}
+
+// EventoRange representa um evento de range OSV (introduced, fixed, etc.).
+type EventoRange struct {
+	Introduced   string `json:"introduced,omitempty"`
+	Fixed        string `json:"fixed,omitempty"`
+	LastAffected string `json:"last_affected,omitempty"`
+	Limit        string `json:"limit,omitempty"`
+}
+
+// RangeAfetado representa um range de versoes afetadas na OSV.
+type RangeAfetado struct {
+	Tipo    string        `json:"type"`
+	Eventos []EventoRange `json:"events"`
+}
+
+// PacoteAfetado identifica o pacote ao qual um bloco affected se refere.
+type PacoteAfetado struct {
+	Ecossistema string `json:"ecosystem"`
+	Nome        string `json:"name"`
+}
+
+// Afetado representa um item de affected no detalhe de uma vulnerabilidade OSV.
+type Afetado struct {
+	Pacote  PacoteAfetado  `json:"package"`
+	Ranges  []RangeAfetado `json:"ranges"`
+	Versoes []string       `json:"versions,omitempty"`
+}
+
+// VulnerabilidadeDetalhe e o detalhe retornado por GET /v1/vulns/{id}.
+type VulnerabilidadeDetalhe struct {
+	ID               string                     `json:"id"`
+	Summary          string                     `json:"summary"`
+	Severity         []Severidade               `json:"severity,omitempty"`
+	Affected         []Afetado                  `json:"affected,omitempty"`
+	DatabaseSpecific map[string]json.RawMessage `json:"database_specific,omitempty"`
 }
 
 // ConsultarBatch envia uma lote de consultas e retorna vulnerabilidades por pacote.
@@ -102,14 +144,14 @@ func (c *Cliente) ConsultarBatch(pacotes []PacoteOSV) ([][]vulnerabilidade, erro
 	return vulns, nil
 }
 
-// BuscarSumarios obtem o summary de cada ID via GET /v1/vulns/{id}.
+// BuscarDetalhes obtem o detalhe completo de cada ID via GET /v1/vulns/{id}.
 // Apenas IDs unicos sao consultados e os resultados ficam em cache na memoria do cliente.
-func (c *Cliente) BuscarSumarios(ids []string) (map[string]string, error) {
-	sumarios := make(map[string]string, len(ids))
+func (c *Cliente) BuscarDetalhes(ids []string) (map[string]VulnerabilidadeDetalhe, error) {
+	detalhes := make(map[string]VulnerabilidadeDetalhe, len(ids))
 
 	c.mu.Lock()
 	if c.cache == nil {
-		c.cache = make(map[string]string)
+		c.cache = make(map[string]VulnerabilidadeDetalhe)
 	}
 	faltantes := make([]string, 0, len(ids))
 	vistos := make(map[string]bool, len(ids))
@@ -118,8 +160,8 @@ func (c *Cliente) BuscarSumarios(ids []string) (map[string]string, error) {
 			continue
 		}
 		vistos[id] = true
-		if sumario, ok := c.cache[id]; ok {
-			sumarios[id] = sumario
+		if detalhe, ok := c.cache[id]; ok {
+			detalhes[id] = detalhe
 			continue
 		}
 		faltantes = append(faltantes, id)
@@ -127,18 +169,18 @@ func (c *Cliente) BuscarSumarios(ids []string) (map[string]string, error) {
 	c.mu.Unlock()
 
 	if len(faltantes) == 0 {
-		return sumarios, nil
+		return detalhes, nil
 	}
 
-	type resultadoSumario struct {
+	type resultadoDetalhe struct {
 		id      string
-		sumario string
+		detalhe VulnerabilidadeDetalhe
 		err     error
 	}
 
 	const maxConcorrencia = 8
 	sem := make(chan struct{}, maxConcorrencia)
-	canal := make(chan resultadoSumario, len(faltantes))
+	canal := make(chan resultadoDetalhe, len(faltantes))
 	var wg sync.WaitGroup
 
 	for _, id := range faltantes {
@@ -148,13 +190,13 @@ func (c *Cliente) BuscarSumarios(ids []string) (map[string]string, error) {
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
-			sumario, err := c.buscarSumarioRemoto(id)
+			detalhe, err := c.buscarDetalheRemoto(id)
 			if err == nil {
 				c.mu.Lock()
-				c.cache[id] = sumario
+				c.cache[id] = detalhe
 				c.mu.Unlock()
 			}
-			canal <- resultadoSumario{id: id, sumario: sumario, err: err}
+			canal <- resultadoDetalhe{id: id, detalhe: detalhe, err: err}
 		}(id)
 	}
 
@@ -169,40 +211,49 @@ func (c *Cliente) BuscarSumarios(ids []string) (map[string]string, error) {
 			if primeiroErro == nil {
 				primeiroErro = r.err
 			}
-			sumarios[r.id] = ""
 			continue
 		}
-		sumarios[r.id] = r.sumario
+		detalhes[r.id] = r.detalhe
 	}
-	return sumarios, primeiroErro
+	return detalhes, primeiroErro
 }
 
-func (c *Cliente) buscarSumarioRemoto(id string) (string, error) {
+// BuscarSumarios mantem a assinatura antiga e obtem apenas os summary dos IDs.
+func (c *Cliente) BuscarSumarios(ids []string) (map[string]string, error) {
+	detalhes, err := c.BuscarDetalhes(ids)
+	sumarios := make(map[string]string, len(detalhes))
+	for id, detalhe := range detalhes {
+		sumarios[id] = detalhe.Summary
+	}
+	return sumarios, err
+}
+
+func (c *Cliente) buscarDetalheRemoto(id string) (VulnerabilidadeDetalhe, error) {
 	endpoint := c.BaseURL + "/v1/vulns/" + url.PathEscape(id)
 	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
 	if err != nil {
-		return "", fmt.Errorf("criar requisicao de %s: %w", id, err)
+		return VulnerabilidadeDetalhe{}, fmt.Errorf("criar requisicao de %s: %w", id, err)
 	}
 
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("executar requisicao de %s: %w", id, err)
+		return VulnerabilidadeDetalhe{}, fmt.Errorf("executar requisicao de %s: %w", id, err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		dados, _ := io.ReadAll(resp.Body)
-		return "", fmt.Errorf("osv respondeu %d para %s: %s", resp.StatusCode, id, string(dados))
+		return VulnerabilidadeDetalhe{}, fmt.Errorf("osv respondeu %d para %s: %s", resp.StatusCode, id, string(dados))
 	}
 
-	var detalhe struct {
-		ID      string `json:"id"`
-		Summary string `json:"summary"`
-	}
+	var detalhe VulnerabilidadeDetalhe
 	if err := json.NewDecoder(resp.Body).Decode(&detalhe); err != nil {
-		return "", fmt.Errorf("decodificar detalhe de %s: %w", id, err)
+		return VulnerabilidadeDetalhe{}, fmt.Errorf("decodificar detalhe de %s: %w", id, err)
 	}
-	return detalhe.Summary, nil
+	if detalhe.ID == "" {
+		detalhe.ID = id
+	}
+	return detalhe, nil
 }
 
 // PacoteOSV representa um pacote para consulta na API OSV.
