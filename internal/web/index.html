@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Vigia Supply Chain — Painel da Ponte</title>
+<style>
+  :root {
+    --bg: #060a11;
+    --panel: linear-gradient(180deg, rgba(15, 26, 42, .94), rgba(9, 16, 27, .96));
+    --panel-border: rgba(94, 160, 255, .16);
+    --line: rgba(125, 160, 210, .14);
+    --text: #e8f0fb;
+    --muted: #7f91ab;
+    --dim: #55657d;
+    --cyan: #38bdf8;
+    --cyan-strong: #0ea5e9;
+    --green: #22c55e;
+    --yellow: #f5c542;
+    --red: #ef4444;
+    --orange: #fb923c;
+    --blue: #60a5fa;
+    --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { min-height: 100%; }
+
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    color: var(--text);
+    background:
+      radial-gradient(1100px 600px at 15% -10%, rgba(14, 116, 144, .22), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(30, 64, 175, .18), transparent 55%),
+      var(--bg);
+    line-height: 1.5;
+  }
+
+  .bg-grid {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(96, 165, 250, .055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(96, 165, 250, .055) 1px, transparent 1px);
+    background-size: 42px 42px;
+    mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 35%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 35%, transparent 100%);
+  }
+
+  .topbar, main, footer { position: relative; z-index: 1; }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 18px clamp(16px, 4vw, 40px);
+    border-bottom: 1px solid var(--line);
+    background: rgba(6, 11, 19, .72);
+    backdrop-filter: blur(10px);
+  }
+
+  .brand { display: flex; align-items: center; gap: 14px; }
+
+  .brand-mark {
+    width: 42px; height: 42px;
+    display: grid; place-items: center;
+    border-radius: 11px;
+    border: 1px solid rgba(56, 189, 248, .45);
+    background: linear-gradient(145deg, rgba(56, 189, 248, .2), rgba(14, 116, 144, .05));
+    color: var(--cyan);
+    font-size: 20px;
+    box-shadow: 0 0 24px rgba(56, 189, 248, .18), inset 0 0 12px rgba(56, 189, 248, .12);
+  }
+
+  .brand-title {
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: .16em;
+  }
+
+  .brand-title span { color: var(--cyan); font-weight: 500; }
+
+  .brand-sub {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: .14em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  .top-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: .1em;
+    color: var(--muted);
+    padding: 7px 11px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(10, 18, 30, .7);
+    white-space: nowrap;
+  }
+
+  .top-status .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 10px var(--green);
+  }
+
+  main {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: clamp(18px, 3vw, 32px) clamp(14px, 3vw, 28px) 36px;
+    display: grid;
+    gap: 18px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 16px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .035);
+  }
+
+  /* ---------- Formulario ---------- */
+  .console { padding: 20px 22px 18px; }
+
+  .scan-form label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  .input-row { display: flex; gap: 12px; }
+
+  #caminho {
+    flex: 1;
+    min-width: 0;
+    height: 48px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid #22344d;
+    background: #050a12;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+
+  #caminho::placeholder { color: #475873; }
+
+  #caminho:focus {
+    border-color: rgba(56, 189, 248, .75);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, .16), 0 0 22px rgba(56, 189, 248, .12);
+  }
+
+  #btn-escanear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 48px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0ea5e9, #22d3ee);
+    color: #031019;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: filter .15s, transform .1s, opacity .15s;
+    box-shadow: 0 8px 24px rgba(14, 165, 233, .28);
+    white-space: nowrap;
+  }
+
+  #btn-escanear:hover:not(:disabled) { filter: brightness(1.1); }
+  #btn-escanear:active:not(:disabled) { transform: translateY(1px); }
+  #btn-escanear:disabled { opacity: .65; cursor: wait; }
+
+  .btn-spinner {
+    display: none;
+    width: 15px; height: 15px;
+    border: 2px solid rgba(3, 16, 25, .3);
+    border-top-color: #031019;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+
+  #btn-escanear.carregando .btn-spinner { display: inline-block; }
+
+  .hint {
+    margin: 12px 0 0;
+    font-size: 12.5px;
+    color: var(--muted);
+    max-width: 950px;
+  }
+
+  .progress {
+    margin-top: 16px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, .12);
+    overflow: hidden;
+  }
+
+  .progress-bar {
+    width: 38%;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, transparent, var(--cyan), #a5f3fc, var(--cyan), transparent);
+    animation: scan 1.15s ease-in-out infinite;
+  }
+
+  @keyframes scan {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(300%); }
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- Alerta de erro ---------- */
+  .alert {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 16px 18px;
+    border-radius: 14px;
+    border: 1px solid rgba(239, 68, 68, .42);
+    background: linear-gradient(180deg, rgba(127, 29, 29, .34), rgba(69, 10, 10, .3));
+    box-shadow: 0 0 28px rgba(239, 68, 68, .1);
+  }
+
+  .alert[hidden] { display: none; }
+
+  .alert-icon {
+    flex: 0 0 auto;
+    width: 28px; height: 28px;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    background: rgba(239, 68, 68, .2);
+    border: 1px solid rgba(239, 68, 68, .55);
+    color: #fecaca;
+    font-family: var(--mono);
+    font-weight: 800;
+  }
+
+  .alert strong {
+    display: block;
+    color: #fecaca;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+
+  .alert p { margin: 0; color: #fee2e2; font-size: 14px; word-break: break-word; }
+
+  /* ---------- Visao geral ---------- */
+  .overview {
+    display: grid;
+    grid-template-columns: minmax(260px, 310px) minmax(0, 1fr);
+    gap: 18px;
+    transition: opacity .2s;
+  }
+
+  main[aria-busy="true"] .overview,
+  main[aria-busy="true"] .table-panel { opacity: .5; }
+
+  .signal-panel {
+    padding: 20px 20px 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    --sig: #334155;
+    --sig-glow: rgba(51, 65, 85, .0);
+  }
+
+  .panel-label {
+    width: 100%;
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .signal-wrap {
+    position: relative;
+    width: 184px; height: 184px;
+    margin: 18px 0 14px;
+    display: grid;
+    place-items: center;
+  }
+
+  .signal-rings {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1px dashed rgba(125, 160, 210, .22);
+    animation: orbit 26s linear infinite;
+  }
+
+  .signal-rings::before {
+    content: "";
+    position: absolute;
+    inset: 16px;
+    border-radius: 50%;
+    border: 1px solid rgba(125, 160, 210, .12);
+  }
+
+  @keyframes orbit { to { transform: rotate(360deg); } }
+
+  .signal-lamp {
+    position: relative;
+    width: 136px; height: 136px;
+    border-radius: 50%;
+    display: grid; place-items: center;
+    background:
+      radial-gradient(circle at 35% 28%, rgba(255, 255, 255, .3), transparent 42%),
+      radial-gradient(circle at 50% 50%, var(--sig) 0%, color-mix(in srgb, var(--sig) 72%, #000) 72%, #05090f 100%);
+    border: 3px solid color-mix(in srgb, var(--sig) 65%, #0b1220);
+    box-shadow:
+      0 0 0 8px rgba(8, 14, 24, .9),
+      0 0 0 9px rgba(125, 160, 210, .18),
+      0 0 42px var(--sig-glow),
+      inset 0 0 24px rgba(0, 0, 0, .36);
+    transition: box-shadow .3s, background .3s;
+  }
+
+  .signal-lamp span {
+    font-family: var(--mono);
+    font-size: 46px;
+    font-weight: 800;
+    color: rgba(4, 10, 18, .86);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .35);
+    user-select: none;
+  }
+
+  .signal-label {
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--sig);
+    transition: color .25s;
+  }
+
+  .signal-detail {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--muted);
+    max-width: 250px;
+  }
+
+  .signal-panel[data-estado="verde"] { --sig: #22c55e; --sig-glow: rgba(34, 197, 94, .5); }
+  .signal-panel[data-estado="amarelo"] { --sig: #f5c542; --sig-glow: rgba(245, 197, 66, .48); }
+  .signal-panel[data-estado="vermelho"] { --sig: #ef4444; --sig-glow: rgba(239, 68, 68, .55); }
+  .signal-panel[data-estado="inconclusivo"] { --sig: #60a5fa; --sig-glow: rgba(96, 165, 250, .42); }
+  .signal-panel[data-estado="erro"] { --sig: #f97316; --sig-glow: rgba(249, 115, 22, .42); }
+  .signal-panel[data-estado="carregando"] { --sig: #38bdf8; --sig-glow: rgba(56, 189, 248, .42); }
+  .signal-panel[data-estado="idle"] { --sig: #64748b; --sig-glow: rgba(100, 116, 139, .25); }
+
+  .signal-panel[data-estado="carregando"] .signal-lamp { animation: pulse-lamp 1.1s ease-in-out infinite; }
+
+  @keyframes pulse-lamp {
+    0%, 100% { box-shadow: 0 0 0 8px rgba(8, 14, 24, .9), 0 0 0 9px rgba(125, 160, 210, .18), 0 0 24px var(--sig-glow), inset 0 0 24px rgba(0, 0, 0, .36); }
+    50% { box-shadow: 0 0 0 8px rgba(8, 14, 24, .9), 0 0 0 9px rgba(56, 189, 248, .34), 0 0 58px var(--sig-glow), inset 0 0 24px rgba(0, 0, 0, .36); }
+  }
+
+  /* ---------- Cards ---------- */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .card { padding: 18px 20px; min-height: 124px; display: flex; flex-direction: column; }
+
+  .card-label {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .card-value {
+    font-family: var(--mono);
+    font-size: clamp(28px, 3vw, 38px);
+    font-weight: 800;
+    line-height: 1.1;
+    margin: 10px 0 6px;
+    color: var(--text);
+    letter-spacing: -.02em;
+  }
+
+  .card:nth-child(3) .card-value { color: #fca5a5; }
+  .card:nth-child(2) .card-value { color: #fcd34d; }
+  .card:nth-child(4) .card-value { color: #86efac; }
+
+  .card-sub {
+    margin-top: auto;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ---------- Tabela ---------- */
+  .table-panel { padding: 20px 22px 10px; transition: opacity .2s; overflow: hidden; }
+
+  .table-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+
+  .table-head h2 {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .table-sub { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+
+  .chip {
+    max-width: min(100%, 560px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(56, 189, 248, .3);
+    background: rgba(56, 189, 248, .08);
+    color: #bae6fd;
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
+
+  .chip[hidden] { display: none; }
+
+  .table-scroll { overflow-x: auto; }
+
+  table { width: 100%; border-collapse: collapse; min-width: 860px; }
+
+  thead th {
+    text-align: left;
+    padding: 12px 12px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+
+  tbody td {
+    padding: 14px 12px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+    font-size: 13.5px;
+  }
+
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: rgba(56, 189, 248, .04); }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+
+  .badge.crit { color: #fecaca; background: rgba(239, 68, 68, .18); border-color: rgba(239, 68, 68, .5); }
+  .badge.alta { color: #fed7aa; background: rgba(251, 146, 60, .16); border-color: rgba(251, 146, 60, .45); }
+  .badge.media { color: #fde68a; background: rgba(245, 197, 66, .14); border-color: rgba(245, 197, 66, .4); }
+  .badge.baixa { color: #bbf7d0; background: rgba(34, 197, 94, .14); border-color: rgba(34, 197, 94, .38); }
+  .badge.desc { color: #cbd5e1; background: rgba(148, 163, 184, .12); border-color: rgba(148, 163, 184, .32); }
+
+  .cvss {
+    display: block;
+    margin-top: 5px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .pkg-nome { font-family: var(--mono); font-weight: 700; color: var(--text); word-break: break-word; }
+  .pkg-meta { margin-top: 4px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+
+  .versao {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: rgba(131, 156, 196, .1);
+    border: 1px solid rgba(131, 156, 196, .16);
+    color: #d7e3f4;
+    white-space: nowrap;
+  }
+
+  .versao.segura {
+    background: rgba(34, 197, 94, .12);
+    border-color: rgba(34, 197, 94, .32);
+    color: #86efac;
+    font-weight: 700;
+  }
+
+  .sem-fix { color: #fca5a5; font-size: 12.5px; font-weight: 600; }
+  .cell-sub { margin-top: 4px; font-size: 11.5px; color: var(--muted); max-width: 240px; }
+
+  .cmd-cell { display: flex; align-items: flex-start; gap: 8px; }
+
+  .cmd-cell code {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 6px 9px;
+    border-radius: 7px;
+    background: #050a12;
+    border: 1px solid #1d2e45;
+    color: #a5f3fc;
+    word-break: break-all;
+  }
+
+  .btn-copiar {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: 1px solid rgba(56, 189, 248, .35);
+    background: rgba(56, 189, 248, .09);
+    color: #bae6fd;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+
+  .btn-copiar:hover { background: rgba(56, 189, 248, .2); border-color: rgba(56, 189, 248, .7); }
+
+  .btn-copiar.copiado {
+    background: rgba(34, 197, 94, .16);
+    border-color: rgba(34, 197, 94, .55);
+    color: #bbf7d0;
+  }
+
+  .muted { color: var(--dim); }
+
+  .empty {
+    padding: 34px 16px 30px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+
+  .empty[hidden] { display: none; }
+
+  .table-scroll table[hidden] { display: none; }
+
+  /* ---------- Avisos ---------- */
+  .avisos {
+    padding: 14px 18px;
+    border-radius: 12px;
+    border: 1px solid rgba(245, 197, 66, .35);
+    background: rgba(120, 90, 10, .16);
+    color: #fde68a;
+    font-size: 12.5px;
+  }
+
+  .avisos[hidden] { display: none; }
+  .avisos strong {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .avisos ul { margin: 0; padding-left: 18px; }
+
+  footer {
+    padding: 0 20px 26px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+  @media (max-width: 880px) {
+    .overview { grid-template-columns: 1fr; }
+    .signal-panel { padding-top: 18px; }
+  }
+
+  @media (max-width: 620px) {
+    .input-row { flex-direction: column; }
+    #btn-escanear { width: 100%; }
+    .cards { grid-template-columns: 1fr; }
+    .card { min-height: 104px; }
+    .table-panel { padding: 16px 14px 6px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .signal-rings, .progress-bar, .btn-spinner, .signal-lamp { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-grid" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">&#9672;</div>
+    <div>
+      <div class="brand-title">VIGIA <span>SUPPLY CHAIN</span></div>
+      <div class="brand-sub">Painel da Ponte // varredura de depend&ecirc;ncias</div>
+    </div>
+  </div>
+  <div class="top-status"><span class="dot" aria-hidden="true"></span> LOCAL &middot; 127.0.0.1:8770</div>
+</header>
+
+<main id="conteudo">
+  <section class="panel console" aria-label="Varredura do projeto">
+    <form id="form-scan" class="scan-form" autocomplete="off" novalidate>
+      <label for="caminho">Caminho do projeto</label>
+      <div class="input-row">
+        <input id="caminho" name="caminho" type="text" placeholder="Ex.: D:\projetos\meu-app ou /home/usuario/app" spellcheck="false" autocapitalize="off" autofocus>
+        <button id="btn-escanear" type="submit">
+          <span class="btn-spinner" aria-hidden="true"></span>
+          <span id="btn-texto">Escanear</span>
+        </button>
+      </div>
+      <p class="hint">L&ecirc; package-lock.json, requirements.txt e arquivos NuGet (packages.lock.json / .csproj), consulta a base p&uacute;blica OSV e monta o sem&aacute;foro de risco com os reparos priorizados. Sem chaves de API e sem enviar c&oacute;digo-fonte.</p>
+    </form>
+    <div id="progresso" class="progress" hidden aria-hidden="true"><div class="progress-bar"></div></div>
+  </section>
+
+  <div id="erro" class="alert" role="alert" hidden>
+    <span class="alert-icon" aria-hidden="true">!</span>
+    <div>
+      <strong>Falha na varredura</strong>
+      <p id="erro-texto"></p>
+    </div>
+  </div>
+
+  <section class="overview" aria-label="Resumo da an&aacute;lise">
+    <article id="semaforo" class="panel signal-panel" data-estado="idle" aria-live="polite">
+      <div class="panel-label">Sem&aacute;foro de risco</div>
+      <div class="signal-wrap">
+        <div class="signal-rings" aria-hidden="true"></div>
+        <div class="signal-lamp"><span id="semaforo-icone" aria-hidden="true">&bull;</span></div>
+      </div>
+      <div id="semaforo-rotulo" class="signal-label">Aguardando</div>
+      <div id="semaforo-detalhe" class="signal-detail">Informe o caminho do projeto para iniciar a varredura.</div>
+    </article>
+
+    <div class="cards">
+      <article class="panel card">
+        <div class="card-label">Pacotes analisados</div>
+        <div id="stat-pacotes" class="card-value">&mdash;</div>
+        <div id="stat-pacotes-sub" class="card-sub">invent&aacute;rio aguardando</div>
+      </article>
+      <article class="panel card">
+        <div class="card-label">Pacotes vulner&aacute;veis</div>
+        <div id="stat-vulneraveis" class="card-value">&mdash;</div>
+        <div class="card-sub">com ao menos 1 alerta OSV</div>
+      </article>
+      <article class="panel card">
+        <div class="card-label">Vulnerabilidades</div>
+        <div id="stat-vulns" class="card-value">&mdash;</div>
+        <div class="card-sub">total relatado pela OSV</div>
+      </article>
+      <article class="panel card">
+        <div class="card-label">Reparos com vers&atilde;o segura</div>
+        <div id="stat-reparos" class="card-value">&mdash;</div>
+        <div id="stat-reparos-sub" class="card-sub">comandos prontos para copiar</div>
+      </article>
+    </div>
+  </section>
+
+  <section class="panel table-panel" aria-label="Reparos sugeridos">
+    <div class="table-head">
+      <div>
+        <h2>Reparos sugeridos</h2>
+        <p id="tabela-sub" class="table-sub">Ordenados por severidade (CVSS/OSV).</p>
+      </div>
+      <span id="tabela-origem" class="chip" hidden></span>
+    </div>
+    <div class="table-scroll">
+      <table id="tabela-reparos" hidden>
+        <thead>
+          <tr>
+            <th scope="col">Severidade</th>
+            <th scope="col">Pacote</th>
+            <th scope="col">Vers&atilde;o atual</th>
+            <th scope="col">Vers&atilde;o segura</th>
+            <th scope="col">Comando de atualiza&ccedil;&atilde;o</th>
+          </tr>
+        </thead>
+        <tbody id="corpo-tabela"></tbody>
+      </table>
+      <div id="vazio" class="empty">Nenhuma varredura realizada ainda.</div>
+    </div>
+  </section>
+
+  <div id="avisos" class="avisos" hidden></div>
+</main>
+
+<footer>Vigia Supply Chain &middot; uso local &middot; sem segredos</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var form = document.getElementById("form-scan");
+  var input = document.getElementById("caminho");
+  var botao = document.getElementById("btn-escanear");
+  var btnTexto = document.getElementById("btn-texto");
+  var progresso = document.getElementById("progresso");
+  var conteudo = document.getElementById("conteudo");
+  var erroBox = document.getElementById("erro");
+  var erroTexto = document.getElementById("erro-texto");
+  var semaforo = document.getElementById("semaforo");
+  var semaforoRotulo = document.getElementById("semaforo-rotulo");
+  var semaforoDetalhe = document.getElementById("semaforo-detalhe");
+  var semaforoIcone = document.getElementById("semaforo-icone");
+  var statPacotes = document.getElementById("stat-pacotes");
+  var statPacotesSub = document.getElementById("stat-pacotes-sub");
+  var statVulneraveis = document.getElementById("stat-vulneraveis");
+  var statVulns = document.getElementById("stat-vulns");
+  var statReparos = document.getElementById("stat-reparos");
+  var statReparosSub = document.getElementById("stat-reparos-sub");
+  var tabela = document.getElementById("tabela-reparos");
+  var corpoTabela = document.getElementById("corpo-tabela");
+  var vazio = document.getElementById("vazio");
+  var tabelaSub = document.getElementById("tabela-sub");
+  var tabelaOrigem = document.getElementById("tabela-origem");
+  var avisosBox = document.getElementById("avisos");
+
+  var ESTADOS = {
+    idle: { rotulo: "Aguardando", detalhe: "Informe o caminho do projeto para iniciar a varredura.", icone: "\u2022", classe: "idle" },
+    carregando: { rotulo: "Varredura em curso", detalhe: "Lendo invent\u00e1rio e consultando a OSV...", icone: "\u2026", classe: "carregando" },
+    verde: { rotulo: "Verde", detalhe: "Nenhuma vulnerabilidade conhecida encontrada.", icone: "\u2713", classe: "verde" },
+    amarelo: { rotulo: "Amarelo", detalhe: "Aten\u00e7\u00e3o: vulnerabilidades encontradas. Priorize os reparos.", icone: "!", classe: "amarelo" },
+    vermelho: { rotulo: "Vermelho", detalhe: "Risco alto: mais de 10 vulnerabilidades encontradas.", icone: "\u2715", classe: "vermelho" },
+    inconclusivo: { rotulo: "Inconclusivo", detalhe: "Nenhum pacote de depend\u00eancia foi analisado neste caminho.", icone: "?", classe: "inconclusivo" },
+    erro: { rotulo: "Erro", detalhe: "N\u00e3o foi poss\u00edvel concluir a varredura.", icone: "!", classe: "erro" }
+  };
+
+  document.title = "Vigia Supply Chain \u2014 Painel da Ponte";
+
+  function definirSemaforo(estado, detalhe) {
+    var info = ESTADOS[estado] || ESTADOS.idle;
+    semaforo.setAttribute("data-estado", info.classe);
+    semaforoRotulo.textContent = info.rotulo;
+    semaforoIcone.textContent = info.icone;
+    semaforoDetalhe.textContent = detalhe || info.detalhe;
+  }
+
+  function definirCarregando(ativo) {
+    conteudo.setAttribute("aria-busy", ativo ? "true" : "false");
+    botao.disabled = ativo;
+    botao.classList.toggle("carregando", ativo);
+    progresso.hidden = !ativo;
+    btnTexto.textContent = ativo ? "Escaneando..." : "Escanear";
+    if (ativo) {
+      input.setAttribute("aria-busy", "true");
+      definirSemaforo("carregando");
+    } else {
+      input.removeAttribute("aria-busy");
+    }
+  }
+
+  function mostrarErro(mensagem) {
+    erroTexto.textContent = mensagem;
+    erroBox.hidden = false;
+  }
+
+  function ocultarErro() {
+    erroBox.hidden = true;
+    erroTexto.textContent = "";
+  }
+
+  function limparResultado(mensagemVazio) {
+    statPacotes.textContent = "\u2014";
+    statPacotesSub.textContent = "invent\u00e1rio aguardando";
+    statVulneraveis.textContent = "\u2014";
+    statVulns.textContent = "\u2014";
+    statReparos.textContent = "\u2014";
+    statReparosSub.textContent = "comandos prontos para copiar";
+    corpoTabela.replaceChildren();
+    tabela.hidden = true;
+    vazio.hidden = false;
+    vazio.textContent = mensagemVazio || "Nenhuma varredura realizada ainda.";
+    tabelaSub.textContent = "Ordenados por severidade (CVSS/OSV).";
+    tabelaOrigem.hidden = true;
+    tabelaOrigem.textContent = "";
+    avisosBox.hidden = true;
+    avisosBox.replaceChildren();
+  }
+
+  function normalizarSeveridade(valor) {
+    var v = String(valor || "").toLowerCase();
+    if (v === "critica" || v === "cr\u00edtica" || v === "critical") return { classe: "crit", texto: "Cr\u00edtica" };
+    if (v === "alta" || v === "high") return { classe: "alta", texto: "Alta" };
+    if (v === "media" || v === "m\u00e9dia" || v === "medium" || v === "moderate") return { classe: "media", texto: "M\u00e9dia" };
+    if (v === "baixa" || v === "low") return { classe: "baixa", texto: "Baixa" };
+    return { classe: "desc", texto: "Desconhecida" };
+  }
+
+  function el(tag, classe, texto) {
+    var no = document.createElement(tag);
+    if (classe) no.className = classe;
+    if (texto !== undefined && texto !== null) no.textContent = String(texto);
+    return no;
+  }
+
+  function copiarTexto(texto, botaoCopiar) {
+    function confirmar() {
+      botaoCopiar.textContent = "Copiado";
+      botaoCopiar.classList.add("copiado");
+      window.setTimeout(function () {
+        botaoCopiar.textContent = "Copiar";
+        botaoCopiar.classList.remove("copiado");
+      }, 1600);
+    }
+    function falhar() {
+      botaoCopiar.textContent = "Falhou";
+      window.setTimeout(function () { botaoCopiar.textContent = "Copiar"; }, 1600);
+    }
+    function fallback() {
+      var area = document.createElement("textarea");
+      area.value = texto;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(area);
+      if (ok) confirmar(); else falhar();
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(texto).then(confirmar, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function criarLinhaReparo(p) {
+    var tr = document.createElement("tr");
+    var vulns = Array.isArray(p.vulnerabilidades) ? p.vulnerabilidades : [];
+    var sev = normalizarSeveridade(p.severidade_maxima);
+
+    var tdSev = document.createElement("td");
+    tdSev.appendChild(el("span", "badge " + sev.classe, sev.texto));
+    if (typeof p.pontuacao_maxima_cvss === "number" && p.pontuacao_maxima_cvss > 0) {
+      tdSev.appendChild(el("span", "cvss", "CVSS " + p.pontuacao_maxima_cvss.toFixed(1)));
+    }
+    tr.appendChild(tdSev);
+
+    var tdPkg = document.createElement("td");
+    tdPkg.appendChild(el("div", "pkg-nome", p.nome || "(sem nome)"));
+    var qtd = vulns.length;
+    var meta = (p.ecossistema || "?") + " \u00b7 " + qtd + (qtd === 1 ? " vulnerabilidade" : " vulnerabilidades");
+    var tdPkgMeta = el("div", "pkg-meta", meta);
+    var ids = vulns.map(function (v) { return v.id; }).filter(Boolean);
+    if (ids.length) tdPkgMeta.title = ids.join(", ");
+    tdPkg.appendChild(tdPkgMeta);
+    tr.appendChild(tdPkg);
+
+    var tdAtual = document.createElement("td");
+    tdAtual.appendChild(el("code", "versao", p.versao || "\u2014"));
+    tr.appendChild(tdAtual);
+
+    var tdSegura = document.createElement("td");
+    if (p.versao_segura_sugerida) {
+      tdSegura.appendChild(el("code", "versao segura", p.versao_segura_sugerida));
+    } else {
+      tdSegura.appendChild(el("span", "sem-fix", "Sem corre\u00e7\u00e3o publicada"));
+      var mitigacao = p.mitigacao || "Mitiga\u00e7\u00e3o gen\u00e9rica: restrinja o uso, valide entradas e avalie substituir a depend\u00eancia.";
+      var sub = el("div", "cell-sub", "Mitiga\u00e7\u00e3o dispon\u00edvel");
+      sub.title = mitigacao;
+      tdSegura.appendChild(sub);
+    }
+    tr.appendChild(tdSegura);
+
+    var tdCmd = document.createElement("td");
+    if (p.comando_atualizacao) {
+      var wrap = el("div", "cmd-cell");
+      wrap.appendChild(el("code", "", p.comando_atualizacao));
+      var copiar = el("button", "btn-copiar", "Copiar");
+      copiar.type = "button";
+      copiar.setAttribute("aria-label", "Copiar comando para " + (p.nome || "pacote"));
+      copiar.addEventListener("click", function () { copiarTexto(p.comando_atualizacao, copiar); });
+      wrap.appendChild(copiar);
+      tdCmd.appendChild(wrap);
+    } else {
+      tdCmd.appendChild(el("span", "muted", "\u2014"));
+    }
+    tr.appendChild(tdCmd);
+
+    return tr;
+  }
+
+  function renderizarAvisos(avisos) {
+    avisosBox.replaceChildren();
+    if (!Array.isArray(avisos) || avisos.length === 0) {
+      avisosBox.hidden = true;
+      return;
+    }
+    avisosBox.appendChild(el("strong", "", "Avisos da consulta"));
+    var ul = document.createElement("ul");
+    avisos.forEach(function (a) { ul.appendChild(el("li", "", a)); });
+    avisosBox.appendChild(ul);
+    avisosBox.hidden = false;
+  }
+
+  function renderizarResultado(dados) {
+    var pacotes = Array.isArray(dados.pacotes) ? dados.pacotes : [];
+    var vulneraveis = pacotes.filter(function (p) { return Array.isArray(p.vulnerabilidades) && p.vulnerabilidades.length > 0; });
+    var totalPacotes = pacotes.length;
+    var totalVulns = typeof dados.total_vulnerabilidades === "number" ? dados.total_vulnerabilidades : 0;
+    var comCorrecao = vulneraveis.filter(function (p) { return !!p.versao_segura_sugerida; }).length;
+    var semCorrecao = vulneraveis.length - comCorrecao;
+
+    var ecossistemas = {};
+    pacotes.forEach(function (p) {
+      var eco = p.ecossistema || "?";
+      ecossistemas[eco] = (ecossistemas[eco] || 0) + 1;
+    });
+    var resumoEco = Object.keys(ecossistemas).map(function (k) { return k + ": " + ecossistemas[k]; }).join(" \u00b7 ");
+
+    statPacotes.textContent = String(totalPacotes);
+    statPacotesSub.textContent = resumoEco || "nenhum ecossistema detectado";
+    statVulneraveis.textContent = String(vulneraveis.length);
+    statVulns.textContent = String(totalVulns);
+    statReparos.textContent = String(comCorrecao);
+    statReparosSub.textContent = semCorrecao > 0 ? semCorrecao + (semCorrecao === 1 ? " sem corre\u00e7\u00e3o publicada" : " sem corre\u00e7\u00e3o publicada") : "todos com vers\u00e3o segura";
+
+    var estado = String(dados.semaforo || "inconclusivo").toLowerCase();
+    if (!ESTADOS[estado] || estado === "idle" || estado === "carregando") estado = "inconclusivo";
+    var detalhe = null;
+    if (estado === "verde") {
+      detalhe = "Nenhuma das " + totalPacotes + " depend\u00eancias analisadas tem vulnerabilidade conhecida na OSV.";
+    } else if (estado === "amarelo") {
+      detalhe = totalVulns + (totalVulns === 1 ? " vulnerabilidade encontrada" : " vulnerabilidades encontradas") + " em " + vulneraveis.length + (vulneraveis.length === 1 ? " pacote." : " pacotes.");
+    } else if (estado === "vermelho") {
+      detalhe = "Risco alto: " + totalVulns + " vulnerabilidades em " + vulneraveis.length + " pacotes. Aja antes de entregar.";
+    } else if (totalPacotes === 0) {
+      detalhe = "Nenhum lockfile ou depend\u00eancia reconhecida foi encontrado neste caminho.";
+    }
+    definirSemaforo(estado, detalhe);
+
+    corpoTabela.replaceChildren();
+    vulneraveis.forEach(function (p) { corpoTabela.appendChild(criarLinhaReparo(p)); });
+
+    if (totalPacotes > 0 && dados.projeto) {
+      tabelaOrigem.textContent = dados.projeto;
+      tabelaOrigem.title = dados.projeto;
+      tabelaOrigem.hidden = false;
+    } else {
+      tabelaOrigem.hidden = true;
+      tabelaOrigem.textContent = "";
+    }
+
+    if (vulneraveis.length > 0) {
+      tabela.hidden = false;
+      vazio.hidden = true;
+      tabelaSub.textContent = vulneraveis.length + (vulneraveis.length === 1 ? " reparo priorizado" : " reparos priorizados") + " por severidade (CVSS/OSV).";
+    } else {
+      tabela.hidden = true;
+      vazio.hidden = false;
+      if (totalPacotes === 0) {
+        vazio.textContent = "Nenhum pacote de depend\u00eancia foi encontrado neste projeto. O relat\u00f3rio fica inconclusivo.";
+        tabelaSub.textContent = "Sem invent\u00e1rio analis\u00e1vel neste caminho.";
+      } else {
+        vazio.textContent = "Nenhum reparo necess\u00e1rio: todas as depend\u00eancias analisadas est\u00e3o sem vulnerabilidades conhecidas.";
+        tabelaSub.textContent = "Nenhuma a\u00e7\u00e3o pendente.";
+      }
+    }
+
+    renderizarAvisos(dados.avisos);
+  }
+
+  async function escanear(caminho) {
+    ocultarErro();
+    definirCarregando(true);
+    try {
+      var resp = await fetch("/api/analise", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ caminho: caminho })
+      });
+      var dados = null;
+      try { dados = await resp.json(); } catch (e) { dados = null; }
+      if (!resp.ok) {
+        var msg = dados && dados.erro ? dados.erro : "O servidor respondeu com status " + resp.status + ".";
+        throw new Error(msg);
+      }
+      if (!dados) throw new Error("Resposta vazia do servidor.");
+      renderizarResultado(dados);
+    } catch (err) {
+      limparResultado("Varredura n\u00e3o conclu\u00edda.");
+      definirSemaforo("erro");
+      mostrarErro(err && err.message ? err.message : "Falha inesperada ao escanear o projeto.");
+    } finally {
+      definirCarregando(false);
+    }
+  }
+
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (botao.disabled) return;
+    var caminho = input.value.trim();
+    if (!caminho) {
+      mostrarErro("Informe o caminho do projeto para escanear.");
+      input.focus();
+      return;
+    }
+    input.value = caminho;
+    escanear(caminho);
+  });
+
+  input.addEventListener("input", function () {
+    if (!erroBox.hidden) ocultarErro();
+  });
+
+  limparResultado();
+})();
+</script>
+</body>
+</html>

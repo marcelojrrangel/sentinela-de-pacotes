@@ -2,9 +2,9 @@
 
 Analisador de cadeia de suprimentos de software para projetos Node.js (NPM), Python (PyPI)
 e .NET (NuGet), consultando a base de vulnerabilidades [OSV](https://api.osv.dev) e
-classificando o risco com um semáforo (verde / amarelo / vermelho) no terminal e em JSON.
-Para cada pacote vulnerável, sugere a versão corrigida e o comando de atualização do
-ecossistema, ordenando os reparos por severidade (CVSS/OSV).
+classificando o risco com um semáforo (verde / amarelo / vermelho) no terminal, em JSON
+ou em um painel web local. Para cada pacote vulnerável, sugere a versão corrigida e o
+comando de atualização do ecossistema, ordenando os reparos por severidade (CVSS/OSV).
 
 ## Visão
 
@@ -53,7 +53,13 @@ e, como fallback, `database_specific.severity`. O terminal exibe o **top 10 repa
 ```
 vigia-supply-chain/
 ├── cmd/vigia/
-│   └── main.go          # ponto de entrada: flags -projeto e -json
+│   └── main.go          # ponto de entrada: flags -projeto, -json e -web
+├── internal/analise/
+│   └── analise.go       # orquestracao compartilhada (inventario + OSV + relatorio)
+├── internal/web/
+│   ├── web.go           # servidor HTTP em 127.0.0.1:8770, rotas e API JSON
+│   ├── index.html       # pagina unica embutida com go:embed (HTML/CSS/JS)
+│   └── web_test.go      # testes do handler HTTP com httptest
 ├── internal/inventario/
 │   ├── inventario.go    # package-lock.json, requirements.txt, NuGet (packages.lock.json/.csproj + Directory.Packages.props), code --list-extensions
 │   ├── inventario_test.go
@@ -78,7 +84,10 @@ vigia-supply-chain/
 
 Camadas:
 
-- `cmd/vigia`: orquestração da linha de comando (flags, chamada sequencial das camadas).
+- `cmd/vigia`: orquestração da linha de comando (flags, chamada do núcleo e saída).
+- `internal/analise`: orquestração reutilizada pelo CLI e pelo painel web; lê o inventário,
+  consulta a OSV (com cache em memória) e gera o relatório.
+- `internal/web`: painel local com página única embutida e API `POST /api/analise`.
 - `internal/inventario`: parsers de lockfiles NPM/PyPI/NuGet, `.csproj` e lista de extensões do VS Code.
 - `internal/osv`: cliente HTTP para `POST /v1/querybatch` e `GET /v1/vulns/{id}` da OSV,
   com cache em memória dos detalhes, extração de versões corrigidas e classificação de severidade.
@@ -96,6 +105,43 @@ Camadas:
 | Vermelho     | mais de 10 vulnerabilidades |
 | Inconclusivo | 0 pacotes analisados (nunca gera verde sem inventário) |
 
+## Painel web local
+
+O flag `-web` sobe um servidor HTTP **somente em `127.0.0.1:8770`** (loopback, sem
+exposição na rede) com uma página única embutida no binário via `go:embed`. Usa apenas
+a biblioteca padrão do Go, sem CDN, sem dependências de front-end e sem segredos.
+
+```bash
+# compilar e abrir o painel
+go build -o vigia.exe ./cmd/vigia
+./vigia.exe -web
+
+# abra no navegador:
+# http://127.0.0.1:8770
+```
+
+No painel você informa o caminho do projeto e clica em **Escanear** (ou pressiona Enter):
+
+- **Semáforo grande** de risco (verde, amarelo, vermelho ou inconclusivo);
+- **Cards de resumo** com pacotes analisados, pacotes vulneráveis, total de
+  vulnerabilidades e reparos com versão segura;
+- **Tabela de reparos** ordenada por severidade (CVSS/OSV) com versão atual, versão segura
+  sugerida, comando de atualização copiável e mitigação quando não há correção publicada;
+- **Estado de carregamento** (botão, barra e pulso no semáforo) e **erro claro** em caso de
+  caminho inválido, JSON malformado, falha de inventário ou indisponibilidade da OSV.
+
+A API usada pela página também pode ser testada localmente:
+
+```bash
+curl -s -X POST http://127.0.0.1:8770/api/analise \
+  -H "Content-Type: application/json" \
+  -d '{"caminho":"/caminho/do/projeto"}'
+```
+
+O handler HTTP é coberto por testes com `httptest` (página embutida, sucesso com OSV
+simulada, cache de detalhes, relatório inconclusivo, validações de entrada, erro da OSV e
+restrição de endereço).
+
 ## Roadmap
 
 - [x] Esqueleto do projeto (go.mod, cmd, internal, testes, README)
@@ -104,6 +150,7 @@ Camadas:
 - [x] Semáforo `inconclusivo` quando 0 pacotes são analisados
 - [x] Sugestões de reparo: versão corrigida (OSV `fixed`), comando por ecossistema,
   mitigação genérica e ordenação por severidade/CVSS
+- [x] Painel web local (`-web` em `127.0.0.1:8770`) com página única embutida via `go:embed`, API JSON e testes com `httptest`
 - [ ] CLI robusta: flag -saida para escrever arquivo de relatório
 - [ ] Suporte a `package.json` (dependências diretas + devDependencies)
 - [ ] Suporte a `Pipfile.lock` e `poetry.lock`
@@ -122,6 +169,9 @@ vigia -projeto ./caminho/do/projeto
 
 # Execução com relatório em JSON
 vigia -projeto ./caminho/do/projeto -json
+
+# Painel web local em http://127.0.0.1:8770
+vigia -web
 
 # Testes
 go test ./...
