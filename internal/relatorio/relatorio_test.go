@@ -1,13 +1,37 @@
 package relatorio
 
 import (
+	"encoding/json"
 	"testing"
 )
 
-func TestGerarSemaforoVerde(t *testing.T) {
+func TestGerarSemPacotesInconclusivo(t *testing.T) {
 	r := Gerar("meu-projeto", nil)
+	if r.Semaforo != Inconclusivo {
+		t.Errorf("esperado inconclusivo com 0 pacotes, obteve %s", r.Semaforo)
+	}
+	if r.TotalVulns != 0 {
+		t.Errorf("esperado 0, obteve %d", r.TotalVulns)
+	}
+	if len(r.Pacotes) != 0 {
+		t.Errorf("esperado 0 pacotes, obteve %d", len(r.Pacotes))
+	}
+}
+
+func TestGerarListaVaziaInconclusivo(t *testing.T) {
+	r := Gerar("meu-projeto", []PacoteResumo{})
+	if r.Semaforo != Inconclusivo {
+		t.Errorf("esperado inconclusivo com lista vazia, obteve %s", r.Semaforo)
+	}
+}
+
+func TestGerarSemaforoVerde(t *testing.T) {
+	pacotes := []PacoteResumo{
+		{Nome: "lodash", Versao: "4.17.21", Ecossistema: "npm"},
+	}
+	r := Gerar("meu-projeto", pacotes)
 	if r.Semaforo != Verde {
-		t.Errorf("esperado verde, obteve %s", r.Semaforo)
+		t.Errorf("esperado verde com pacote sem vulnerabilidades, obteve %s", r.Semaforo)
 	}
 	if r.TotalVulns != 0 {
 		t.Errorf("esperado 0, obteve %d", r.TotalVulns)
@@ -50,6 +74,20 @@ func TestImprimirJSONValido(t *testing.T) {
 	// Nao deve travar; apenas valida que o JSON e encodavel.
 	if err := ImprimirJSON(r); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestJSONInconclusivoSemPacotes(t *testing.T) {
+	dados, err := json.Marshal(Gerar("p", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saida map[string]any
+	if err := json.Unmarshal(dados, &saida); err != nil {
+		t.Fatal(err)
+	}
+	if saida["semaforo"] != string(Inconclusivo) {
+		t.Errorf("semaforo no JSON = %v, esperado %q", saida["semaforo"], Inconclusivo)
 	}
 }
 

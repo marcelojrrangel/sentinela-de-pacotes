@@ -198,11 +198,16 @@ func lerNuGet(projeto string) ([]Pacote, error) {
 		dirsComLock[filepath.Dir(caminho)] = true
 	}
 
+	cacheCentrais := make(map[string]map[string]string)
 	for _, caminho := range csprojs {
 		if dirsComLock[filepath.Dir(caminho)] {
 			continue
 		}
-		lista, err := lerCSProj(caminho)
+		centrais, err := versoesCentraisParaDir(filepath.Dir(caminho), cacheCentrais)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", caminho, err)
+		}
+		lista, err := lerCSProjComVersoesCentrais(caminho, centrais)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", caminho, err)
 		}
@@ -210,6 +215,93 @@ func lerNuGet(projeto string) ([]Pacote, error) {
 	}
 
 	return pacotes, nil
+}
+
+// lerDirectoryPackagesProps extrai as versoes centrais (PackageVersion Include/Version)
+// de um Directory.Packages.props.
+func lerDirectoryPackagesProps(caminho string) (map[string]string, error) {
+	dados, err := os.ReadFile(caminho)
+	if err != nil {
+		return nil, err
+	}
+
+	var arquivo struct {
+		ItemGroups []struct {
+			PackageVersions []struct {
+				Include     string `xml:"Include,attr"`
+				Update      string `xml:"Update,attr"`
+				Version     string `xml:"Version,attr"`
+				VersionElem string `xml:"Version"`
+			} `xml:"PackageVersion"`
+		} `xml:"ItemGroup"`
+	}
+	if err := xml.Unmarshal(dados, &arquivo); err != nil {
+		return nil, fmt.Errorf("nao foi possivel interpretar Directory.Packages.props: %w", err)
+	}
+
+	versoes := make(map[string]string)
+	for _, grupo := range arquivo.ItemGroups {
+		for _, pv := range grupo.PackageVersions {
+			nome := strings.TrimSpace(pv.Include)
+			if nome == "" {
+				nome = strings.TrimSpace(pv.Update)
+			}
+			versao := strings.TrimSpace(pv.Version)
+			if versao == "" {
+				versao = strings.TrimSpace(pv.VersionElem)
+			}
+			if nome == "" || versao == "" || strings.Contains(versao, "$(") {
+				continue
+			}
+			versoes[strings.ToLower(nome)] = versao
+		}
+	}
+	return versoes, nil
+}
+
+// versoesCentraisParaDir procura Directory.Packages.props no diretorio informado
+// e, subindo a arvore de diretorios, usa o mais proximo encontrado.
+// O resultado e cacheado por diretorio de origem (o cache pode ser nil).
+func versoesCentraisParaDir(dir string, cache map[string]map[string]string) (map[string]string, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	if cache != nil {
+		if versoes, ok := cache[abs]; ok {
+			return versoes, nil
+		}
+	}
+
+	atual := abs
+	for {
+		caminho := filepath.Join(atual, "Directory.Packages.props")
+		info, err := os.Stat(caminho)
+		switch {
+		case err == nil && !info.IsDir():
+			versoes, err := lerDirectoryPackagesProps(caminho)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", caminho, err)
+			}
+			if cache != nil {
+				cache[abs] = versoes
+			}
+			return versoes, nil
+		case err != nil && !os.IsNotExist(err):
+			return nil, err
+		}
+		pai := filepath.Dir(atual)
+		if pai == atual {
+			break
+		}
+		atual = pai
+	}
+
+	vazio := make(map[string]string)
+	if cache != nil {
+		cache[abs] = vazio
+	}
+	return vazio, nil
 }
 
 // lerPackagesLock extrai dependencias de um packages.lock.json do NuGet.
@@ -271,6 +363,12 @@ func lerPackagesLock(caminho string) ([]Pacote, error) {
 
 // lerCSProj extrai PackageReference (Include/Version) de um arquivo .csproj.
 func lerCSProj(caminho string) ([]Pacote, error) {
+	return lerCSProjComVersoesCentrais(caminho, nil)
+}
+
+// lerCSProjComVersoesCentrais extrai PackageReference de um .csproj e resolve
+// referencias sem Version usando as versoes centrais do Directory.Packages.props.
+func lerCSProjComVersoesCentrais(caminho string, centrais map[string]string) ([]Pacote, error) {
 	dados, err := os.ReadFile(caminho)
 	if err != nil {
 		return nil, err
@@ -279,9 +377,10 @@ func lerCSProj(caminho string) ([]Pacote, error) {
 	var projeto struct {
 		ItemGroups []struct {
 			PackageReferences []struct {
-				Include     string `xml:"Include,attr"`
-				Version     string `xml:"Version,attr"`
-				VersionElem string `xml:"Version"`
+				Include         string `xml:"Include,attr"`
+				Version         string `xml:"Version,attr"`
+				VersionOverride string `xml:"VersionOverride,attr"`
+				VersionElem     string `xml:"Version"`
 			} `xml:"PackageReference"`
 		} `xml:"ItemGroup"`
 	}
@@ -293,11 +392,20 @@ func lerCSProj(caminho string) ([]Pacote, error) {
 	for _, grupo := range projeto.ItemGroups {
 		for _, ref := range grupo.PackageReferences {
 			nome := strings.TrimSpace(ref.Include)
+			if nome == "" {
+				continue
+			}
 			versao := strings.TrimSpace(ref.Version)
 			if versao == "" {
 				versao = strings.TrimSpace(ref.VersionElem)
 			}
-			if nome == "" || versao == "" || strings.Contains(versao, "$(") {
+			if versao == "" {
+				versao = strings.TrimSpace(ref.VersionOverride)
+			}
+			if versao == "" && centrais != nil {
+				versao = strings.TrimSpace(centrais[strings.ToLower(nome)])
+			}
+			if versao == "" || strings.Contains(versao, "$(") {
 				continue
 			}
 			pacotes = append(pacotes, Pacote{

@@ -14,9 +14,10 @@ import (
 type Semaforo string
 
 const (
-	Verde    Semaforo = "verde"
-	Amarelo  Semaforo = "amarelo"
-	Vermelho Semaforo = "vermelho"
+	Verde        Semaforo = "verde"
+	Amarelo      Semaforo = "amarelo"
+	Vermelho     Semaforo = "vermelho"
+	Inconclusivo Semaforo = "inconclusivo"
 )
 
 // VulnerabilidadeResumo é o resumo de uma vulnerabilidade para o relatório.
@@ -142,6 +143,8 @@ func Gerar(projeto string, pacotes []PacoteResumo) *Relatorio {
 
 	semaforo := Verde
 	switch {
+	case len(saida) == 0:
+		semaforo = Inconclusivo
 	case total > 10:
 		semaforo = Vermelho
 	case total > 0:
@@ -269,6 +272,8 @@ func ImprimirTerminal(r *Relatorio) {
 		cor = "\033[33m"
 	case Vermelho:
 		cor = "\033[31m"
+	case Inconclusivo:
+		cor = "\033[36m"
 	}
 	reset := "\033[0m"
 
@@ -282,6 +287,11 @@ func ImprimirTerminal(r *Relatorio) {
 		}
 	}
 	fmt.Printf("Pacotes analisados: %d | Pacotes vulneraveis: %d\n\n", len(r.Pacotes), vulneraveis)
+
+	if len(r.Pacotes) == 0 {
+		fmt.Println("Relatorio inconclusivo: nenhum pacote de dependencia foi analisado.")
+		return
+	}
 
 	if vulneraveis == 0 {
 		fmt.Println("Nenhum reparo necessario.")

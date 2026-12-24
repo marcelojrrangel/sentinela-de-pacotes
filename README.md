@@ -14,7 +14,10 @@ O **Vigia Supply Chain** lê o inventário de dependências de um projeto:
 - **PyPI**: `requirements.txt`
 - **NuGet**: `packages.lock.json` (dependências por framework, tipo `Direct`/`Transitive` e
   versão `resolved`); quando não há lock no diretório do projeto, lê os `PackageReference`
-  (`Include`/`Version`) dos arquivos `.csproj`
+  (`Include`/`Version`) dos arquivos `.csproj`, resolvendo referências sem `Version` pelas
+  versões centrais de `Directory.Packages.props` (`PackageVersion` `Include`/`Version`),
+  procurando o arquivo no diretório do projeto e subindo a árvore até encontrar o mais próximo
+  (Central Package Management do .NET)
 - Extensões do VS Code instaladas
 
 Depois consulta a API `api.osv.dev/v1/querybatch` (enviando nome, ecossistema e versão de
@@ -52,10 +55,12 @@ vigia-supply-chain/
 ├── cmd/vigia/
 │   └── main.go          # ponto de entrada: flags -projeto e -json
 ├── internal/inventario/
-│   ├── inventario.go    # package-lock.json, requirements.txt, NuGet (packages.lock.json/.csproj), code --list-extensions
+│   ├── inventario.go    # package-lock.json, requirements.txt, NuGet (packages.lock.json/.csproj + Directory.Packages.props), code --list-extensions
 │   ├── inventario_test.go
-│   ├── nuget_test.go     # testes dos parsers .NET com fixtures
-│   └── testdata/nuget/   # fixtures packages.lock.json e Sample.csproj
+│   ├── nuget_test.go     # testes dos parsers .NET com fixtures (lock e CPM)
+│   └── testdata/
+│       ├── nuget/        # fixtures packages.lock.json e Sample.csproj
+│       └── cpm/          # fixture Central Package Management (Directory.Packages.props + csproj)
 ├── internal/osv/
 │   ├── osv.go           # cliente da API api.osv.dev/v1/querybatch e /v1/vulns/{id}
 │   ├── reparo.go        # extração de affected.ranges.events.fixed
@@ -84,16 +89,19 @@ Camadas:
 
 ### Classificação do semáforo
 
-| Semaforo | Critério |
-|----------|----------|
-| Verde    | 0 vulnerabilidades |
-| Amarelo  | 1 a 10 vulnerabilidades |
-| Vermelho | mais de 10 vulnerabilidades |
+| Semaforo     | Critério |
+|--------------|----------|
+| Verde        | 0 vulnerabilidades com pelo menos 1 pacote analisado |
+| Amarelo      | 1 a 10 vulnerabilidades |
+| Vermelho     | mais de 10 vulnerabilidades |
+| Inconclusivo | 0 pacotes analisados (nunca gera verde sem inventário) |
 
 ## Roadmap
 
 - [x] Esqueleto do projeto (go.mod, cmd, internal, testes, README)
 - [x] Suporte a .NET/NuGet: `packages.lock.json` e fallback para `.csproj` (`PackageReference`)
+- [x] Central Package Management: `Directory.Packages.props` subindo a árvore e resolução de `PackageReference` sem `Version`
+- [x] Semáforo `inconclusivo` quando 0 pacotes são analisados
 - [x] Sugestões de reparo: versão corrigida (OSV `fixed`), comando por ecossistema,
   mitigação genérica e ordenação por severidade/CVSS
 - [ ] CLI robusta: flag -saida para escrever arquivo de relatório
