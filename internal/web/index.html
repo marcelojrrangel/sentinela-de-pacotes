@@ -213,23 +213,50 @@
     margin: 12px 0 0;
     font-size: 12.5px;
     color: var(--muted);
-    max-width: 950px;
+    max-width: 1000px;
   }
 
-  .progress {
-    margin-top: 16px;
-    height: 4px;
+  .progress { margin-top: 16px; }
+  .progress[hidden] { display: none; }
+
+  .progress-track {
+    height: 6px;
     border-radius: 999px;
     background: rgba(56, 189, 248, .12);
     overflow: hidden;
   }
 
   .progress-bar {
-    width: 38%;
+    width: 0%;
     height: 100%;
     border-radius: inherit;
+    background: linear-gradient(90deg, #0ea5e9, #22d3ee, #a5f3fc);
+    transition: width .3s ease;
+  }
+
+  .progress-bar.indeterminada {
+    width: 38%;
     background: linear-gradient(90deg, transparent, var(--cyan), #a5f3fc, var(--cyan), transparent);
     animation: scan 1.15s ease-in-out infinite;
+  }
+
+  .progress-info {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  #progresso-detalhe {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+    color: var(--dim);
   }
 
   @keyframes scan {
@@ -280,13 +307,14 @@
   /* ---------- Visao geral ---------- */
   .overview {
     display: grid;
-    grid-template-columns: minmax(260px, 310px) minmax(0, 1fr);
+    grid-template-columns: minmax(240px, 290px) minmax(0, 1fr);
     gap: 18px;
     transition: opacity .2s;
   }
 
   main[aria-busy="true"] .overview,
-  main[aria-busy="true"] .table-panel { opacity: .5; }
+  main[aria-busy="true"] .projects-panel,
+  main[aria-busy="true"] .toolbar { opacity: .5; }
 
   .signal-panel {
     padding: 20px 20px 22px;
@@ -310,8 +338,8 @@
 
   .signal-wrap {
     position: relative;
-    width: 184px; height: 184px;
-    margin: 18px 0 14px;
+    width: 168px; height: 168px;
+    margin: 16px 0 12px;
     display: grid;
     place-items: center;
   }
@@ -336,7 +364,7 @@
 
   .signal-lamp {
     position: relative;
-    width: 136px; height: 136px;
+    width: 124px; height: 124px;
     border-radius: 50%;
     display: grid; place-items: center;
     background:
@@ -353,7 +381,7 @@
 
   .signal-lamp span {
     font-family: var(--mono);
-    font-size: 46px;
+    font-size: 42px;
     font-weight: 800;
     color: rgba(4, 10, 18, .86);
     text-shadow: 0 1px 0 rgba(255, 255, 255, .35);
@@ -362,7 +390,7 @@
 
   .signal-label {
     font-family: var(--mono);
-    font-size: 20px;
+    font-size: 19px;
     font-weight: 800;
     letter-spacing: .14em;
     text-transform: uppercase;
@@ -395,45 +423,92 @@
   /* ---------- Cards ---------- */
   .cards {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
   }
 
-  .card { padding: 18px 20px; min-height: 124px; display: flex; flex-direction: column; }
+  .card { padding: 16px 18px; min-height: 116px; display: flex; flex-direction: column; }
 
   .card-label {
     font-family: var(--mono);
-    font-size: 10.5px;
-    letter-spacing: .14em;
+    font-size: 10px;
+    letter-spacing: .13em;
     text-transform: uppercase;
     color: var(--muted);
   }
 
   .card-value {
     font-family: var(--mono);
-    font-size: clamp(28px, 3vw, 38px);
+    font-size: clamp(26px, 2.6vw, 34px);
     font-weight: 800;
     line-height: 1.1;
-    margin: 10px 0 6px;
+    margin: 8px 0 6px;
     color: var(--text);
     letter-spacing: -.02em;
   }
 
-  .card:nth-child(3) .card-value { color: #fca5a5; }
-  .card:nth-child(2) .card-value { color: #fcd34d; }
-  .card:nth-child(4) .card-value { color: #86efac; }
+  #card-projetos .card-value { color: #7dd3fc; }
+  #card-pacotes .card-value { color: #e8f0fb; }
+  #card-vulneraveis .card-value { color: #fcd34d; }
+  #card-vulns .card-value { color: #fca5a5; }
+  #card-reparos .card-value { color: #86efac; }
 
   .card-sub {
     margin-top: auto;
-    font-size: 12px;
+    font-size: 11.5px;
     color: var(--muted);
-    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  /* ---------- Tabela ---------- */
-  .table-panel { padding: 20px 22px 10px; transition: opacity .2s; overflow: hidden; }
+  /* ---------- Barra de exportacao ---------- */
+  .toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 18px;
+    transition: opacity .2s;
+  }
+
+  .toolbar[hidden] { display: none; }
+
+  .toolbar-info { font-size: 12.5px; color: var(--muted); }
+  .toolbar-acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  .btn-acao {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 9px;
+    border: 1px solid rgba(56, 189, 248, .38);
+    background: rgba(56, 189, 248, .1);
+    color: #bae6fd;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+
+  .btn-acao:hover { background: rgba(56, 189, 248, .22); border-color: rgba(56, 189, 248, .75); }
+  .btn-acao.primario {
+    border-color: rgba(34, 197, 94, .45);
+    background: rgba(34, 197, 94, .14);
+    color: #bbf7d0;
+  }
+  .btn-acao.primario:hover { background: rgba(34, 197, 94, .26); border-color: rgba(34, 197, 94, .8); }
+  .btn-acao[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+
+  /* ---------- Projetos ---------- */
+  .projects-panel { padding: 20px 22px 16px; transition: opacity .2s; }
 
   .table-head {
     display: flex;
@@ -441,7 +516,7 @@
     justify-content: space-between;
     gap: 16px;
     flex-wrap: wrap;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
 
   .table-head h2 {
@@ -456,7 +531,7 @@
   .table-sub { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
 
   .chip {
-    max-width: min(100%, 560px);
+    max-width: min(100%, 640px);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -471,15 +546,166 @@
 
   .chip[hidden] { display: none; }
 
+  .lista-projetos { display: grid; gap: 10px; }
+
+  .projeto {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: rgba(8, 15, 26, .55);
+    overflow: hidden;
+  }
+
+  .projeto.aberto { border-color: rgba(56, 189, 248, .34); }
+
+  .projeto-toggle {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 14px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+  }
+
+  .projeto-toggle:hover { background: rgba(56, 189, 248, .055); }
+
+  .projeto-sinal {
+    width: 13px; height: 13px;
+    border-radius: 50%;
+    background: var(--c, #64748b);
+    box-shadow: 0 0 12px var(--c, #64748b);
+    flex: 0 0 auto;
+  }
+
+  .projeto-principal { min-width: 0; }
+
+  .projeto-nome {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-family: var(--mono);
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+    word-break: break-word;
+  }
+
+  .projeto-rel {
+    margin-top: 3px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .projeto-contagens {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .contagem {
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(131, 156, 196, .08);
+  }
+
+  .contagem.alerta { color: #fecaca; border-color: rgba(239, 68, 68, .45); background: rgba(239, 68, 68, .14); }
+
+  .projeto-seta {
+    font-family: var(--mono);
+    color: var(--muted);
+    font-size: 13px;
+    transition: transform .18s;
+  }
+
+  .projeto.aberto .projeto-seta { transform: rotate(90deg); color: var(--cyan); }
+
+  .sem-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .sem-verde { color: #86efac; background: rgba(34, 197, 94, .14); border-color: rgba(34, 197, 94, .42); --c: #22c55e; }
+  .sem-amarelo { color: #fde68a; background: rgba(245, 197, 66, .14); border-color: rgba(245, 197, 66, .42); --c: #f5c542; }
+  .sem-vermelho { color: #fecaca; background: rgba(239, 68, 68, .18); border-color: rgba(239, 68, 68, .5); --c: #ef4444; }
+  .sem-inconclusivo { color: #bfdbfe; background: rgba(96, 165, 250, .14); border-color: rgba(96, 165, 250, .42); --c: #60a5fa; }
+  .sem-erro { color: #fed7aa; background: rgba(249, 115, 22, .16); border-color: rgba(249, 115, 22, .45); --c: #f97316; }
+
+  .projeto-detalhes {
+    border-top: 1px solid var(--line);
+    padding: 12px 14px 14px;
+    background: rgba(5, 10, 18, .55);
+  }
+
+  .projeto-detalhes[hidden] { display: none; }
+
+  .detalhes-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(131, 156, 196, .1);
+    color: #cbd5e1;
+    font-family: var(--mono);
+    font-size: 10.5px;
+  }
+
+  .projeto-msg {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    border: 1px solid var(--line);
+    background: rgba(15, 26, 42, .6);
+    color: var(--muted);
+  }
+
+  .projeto-msg.ok { color: #bbf7d0; border-color: rgba(34, 197, 94, .35); background: rgba(34, 197, 94, .08); }
+  .projeto-msg.inconclusivo { color: #bfdbfe; border-color: rgba(96, 165, 250, .35); background: rgba(96, 165, 250, .08); }
+  .projeto-msg.erro { color: #fed7aa; border-color: rgba(249, 115, 22, .4); background: rgba(249, 115, 22, .1); word-break: break-word; }
+
   .table-scroll { overflow-x: auto; }
 
-  table { width: 100%; border-collapse: collapse; min-width: 860px; }
+  table { width: 100%; border-collapse: collapse; min-width: 780px; }
 
   thead th {
     text-align: left;
-    padding: 12px 12px;
+    padding: 10px 10px;
     font-family: var(--mono);
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 600;
     letter-spacing: .13em;
     text-transform: uppercase;
@@ -489,10 +715,10 @@
   }
 
   tbody td {
-    padding: 14px 12px;
+    padding: 12px 10px;
     border-bottom: 1px solid var(--line);
     vertical-align: top;
-    font-size: 13.5px;
+    font-size: 13px;
   }
 
   tbody tr:last-child td { border-bottom: 0; }
@@ -601,8 +827,6 @@
 
   .empty[hidden] { display: none; }
 
-  .table-scroll table[hidden] { display: none; }
-
   /* ---------- Avisos ---------- */
   .avisos {
     padding: 14px 18px;
@@ -639,18 +863,20 @@
   @media (max-width: 880px) {
     .overview { grid-template-columns: 1fr; }
     .signal-panel { padding-top: 18px; }
+    .projeto-toggle { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .projeto-contagens { display: none; }
   }
 
   @media (max-width: 620px) {
     .input-row { flex-direction: column; }
     #btn-escanear { width: 100%; }
-    .cards { grid-template-columns: 1fr; }
-    .card { min-height: 104px; }
-    .table-panel { padding: 16px 14px 6px; }
+    .projects-panel { padding: 16px 12px 10px; }
+    .toolbar { padding: 12px 14px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .signal-rings, .progress-bar, .btn-spinner, .signal-lamp { animation: none !important; }
+    .progress-bar.indeterminada { width: 100%; opacity: .5; }
   }
 </style>
 </head>
@@ -662,26 +888,32 @@
     <div class="brand-mark" aria-hidden="true">&#9672;</div>
     <div>
       <div class="brand-title">VIGIA <span>SUPPLY CHAIN</span></div>
-      <div class="brand-sub">Painel da Ponte // varredura de depend&ecirc;ncias</div>
+      <div class="brand-sub">Painel da Ponte // varredura recursiva de projetos</div>
     </div>
   </div>
   <div class="top-status"><span class="dot" aria-hidden="true"></span> LOCAL &middot; 127.0.0.1:8770</div>
 </header>
 
 <main id="conteudo">
-  <section class="panel console" aria-label="Varredura do projeto">
+  <section class="panel console" aria-label="Varredura recursiva">
     <form id="form-scan" class="scan-form" autocomplete="off" novalidate>
-      <label for="caminho">Caminho do projeto</label>
+      <label for="caminho">Pasta raiz para varredura recursiva</label>
       <div class="input-row">
-        <input id="caminho" name="caminho" type="text" placeholder="Ex.: D:\projetos\meu-app ou /home/usuario/app" spellcheck="false" autocapitalize="off" autofocus>
+        <input id="caminho" name="caminho" type="text" placeholder="Ex.: D:\projetos ou /home/usuario/projetos" spellcheck="false" autocapitalize="off" autofocus>
         <button id="btn-escanear" type="submit">
           <span class="btn-spinner" aria-hidden="true"></span>
-          <span id="btn-texto">Escanear</span>
+          <span id="btn-texto">Varrer projetos</span>
         </button>
       </div>
-      <p class="hint">L&ecirc; package-lock.json, requirements.txt e arquivos NuGet (packages.lock.json / .csproj), consulta a base p&uacute;blica OSV e monta o sem&aacute;foro de risco com os reparos priorizados. Sem chaves de API e sem enviar c&oacute;digo-fonte.</p>
+      <p class="hint">Descobre projetos recursivamente ignorando .git, node_modules, bin, obj, .vs, venv, .venv, Library e testdata. Detecta package-lock.json, requirements.txt, packages.lock.json e .csproj / Directory.Packages.props (CPM), consulta a base p&uacute;blica OSV e agrupa o resultado por pasta de projeto. Sem chaves de API e sem enviar c&oacute;digo-fonte.</p>
     </form>
-    <div id="progresso" class="progress" hidden aria-hidden="true"><div class="progress-bar"></div></div>
+    <div id="progresso" class="progress" hidden>
+      <div class="progress-track"><div id="progresso-barra" class="progress-bar indeterminada"></div></div>
+      <div class="progress-info">
+        <span id="progresso-texto">Descobrindo projetos...</span>
+        <span id="progresso-detalhe"></span>
+      </div>
+    </div>
   </section>
 
   <div id="erro" class="alert" role="alert" hidden>
@@ -692,34 +924,39 @@
     </div>
   </div>
 
-  <section class="overview" aria-label="Resumo da an&aacute;lise">
+  <section class="overview" aria-label="Resumo da varredura">
     <article id="semaforo" class="panel signal-panel" data-estado="idle" aria-live="polite">
-      <div class="panel-label">Sem&aacute;foro de risco</div>
+      <div class="panel-label">Sem&aacute;foro geral</div>
       <div class="signal-wrap">
         <div class="signal-rings" aria-hidden="true"></div>
         <div class="signal-lamp"><span id="semaforo-icone" aria-hidden="true">&bull;</span></div>
       </div>
       <div id="semaforo-rotulo" class="signal-label">Aguardando</div>
-      <div id="semaforo-detalhe" class="signal-detail">Informe o caminho do projeto para iniciar a varredura.</div>
+      <div id="semaforo-detalhe" class="signal-detail">Informe a pasta raiz para descobrir e varrer os projetos.</div>
     </article>
 
     <div class="cards">
-      <article class="panel card">
+      <article id="card-projetos" class="panel card">
+        <div class="card-label">Projetos</div>
+        <div id="stat-projetos" class="card-value">&mdash;</div>
+        <div id="stat-projetos-sub" class="card-sub">descoberta aguardando</div>
+      </article>
+      <article id="card-pacotes" class="panel card">
         <div class="card-label">Pacotes analisados</div>
         <div id="stat-pacotes" class="card-value">&mdash;</div>
         <div id="stat-pacotes-sub" class="card-sub">invent&aacute;rio aguardando</div>
       </article>
-      <article class="panel card">
+      <article id="card-vulneraveis" class="panel card">
         <div class="card-label">Pacotes vulner&aacute;veis</div>
         <div id="stat-vulneraveis" class="card-value">&mdash;</div>
         <div class="card-sub">com ao menos 1 alerta OSV</div>
       </article>
-      <article class="panel card">
+      <article id="card-vulns" class="panel card">
         <div class="card-label">Vulnerabilidades</div>
         <div id="stat-vulns" class="card-value">&mdash;</div>
         <div class="card-sub">total relatado pela OSV</div>
       </article>
-      <article class="panel card">
+      <article id="card-reparos" class="panel card">
         <div class="card-label">Reparos com vers&atilde;o segura</div>
         <div id="stat-reparos" class="card-value">&mdash;</div>
         <div id="stat-reparos-sub" class="card-sub">comandos prontos para copiar</div>
@@ -727,29 +964,24 @@
     </div>
   </section>
 
-  <section class="panel table-panel" aria-label="Reparos sugeridos">
+  <section id="toolbar-export" class="panel toolbar" aria-label="Exportacao do relatorio" hidden>
+    <div id="toolbar-info" class="toolbar-info">Exporte o relat&oacute;rio da varredura conclu&iacute;da.</div>
+    <div class="toolbar-acoes">
+      <a id="btn-export-html" class="btn-acao primario" href="#" target="_blank" rel="noopener" aria-disabled="true">Exportar HTML (PDF)</a>
+      <a id="btn-export-json" class="btn-acao" href="#" aria-disabled="true">Baixar JSON</a>
+    </div>
+  </section>
+
+  <section class="panel projects-panel" aria-label="Projetos encontrados">
     <div class="table-head">
       <div>
-        <h2>Reparos sugeridos</h2>
-        <p id="tabela-sub" class="table-sub">Ordenados por severidade (CVSS/OSV).</p>
+        <h2>Projetos encontrados</h2>
+        <p id="tabela-sub" class="table-sub">Clique em um projeto para expandir os reparos.</p>
       </div>
       <span id="tabela-origem" class="chip" hidden></span>
     </div>
-    <div class="table-scroll">
-      <table id="tabela-reparos" hidden>
-        <thead>
-          <tr>
-            <th scope="col">Severidade</th>
-            <th scope="col">Pacote</th>
-            <th scope="col">Vers&atilde;o atual</th>
-            <th scope="col">Vers&atilde;o segura</th>
-            <th scope="col">Comando de atualiza&ccedil;&atilde;o</th>
-          </tr>
-        </thead>
-        <tbody id="corpo-tabela"></tbody>
-      </table>
-      <div id="vazio" class="empty">Nenhuma varredura realizada ainda.</div>
-    </div>
+    <div id="lista-projetos" class="lista-projetos"></div>
+    <div id="vazio" class="empty">Nenhuma varredura realizada ainda.</div>
   </section>
 
   <div id="avisos" class="avisos" hidden></div>
@@ -766,6 +998,9 @@
   var botao = document.getElementById("btn-escanear");
   var btnTexto = document.getElementById("btn-texto");
   var progresso = document.getElementById("progresso");
+  var progressoBarra = document.getElementById("progresso-barra");
+  var progressoTexto = document.getElementById("progresso-texto");
+  var progressoDetalhe = document.getElementById("progresso-detalhe");
   var conteudo = document.getElementById("conteudo");
   var erroBox = document.getElementById("erro");
   var erroTexto = document.getElementById("erro-texto");
@@ -773,30 +1008,59 @@
   var semaforoRotulo = document.getElementById("semaforo-rotulo");
   var semaforoDetalhe = document.getElementById("semaforo-detalhe");
   var semaforoIcone = document.getElementById("semaforo-icone");
+  var statProjetos = document.getElementById("stat-projetos");
+  var statProjetosSub = document.getElementById("stat-projetos-sub");
   var statPacotes = document.getElementById("stat-pacotes");
   var statPacotesSub = document.getElementById("stat-pacotes-sub");
   var statVulneraveis = document.getElementById("stat-vulneraveis");
   var statVulns = document.getElementById("stat-vulns");
   var statReparos = document.getElementById("stat-reparos");
   var statReparosSub = document.getElementById("stat-reparos-sub");
-  var tabela = document.getElementById("tabela-reparos");
-  var corpoTabela = document.getElementById("corpo-tabela");
+  var listaProjetos = document.getElementById("lista-projetos");
   var vazio = document.getElementById("vazio");
   var tabelaSub = document.getElementById("tabela-sub");
   var tabelaOrigem = document.getElementById("tabela-origem");
   var avisosBox = document.getElementById("avisos");
+  var toolbarExport = document.getElementById("toolbar-export");
+  var toolbarInfo = document.getElementById("toolbar-info");
+  var btnExportHTML = document.getElementById("btn-export-html");
+  var btnExportJSON = document.getElementById("btn-export-json");
 
   var ESTADOS = {
-    idle: { rotulo: "Aguardando", detalhe: "Informe o caminho do projeto para iniciar a varredura.", icone: "\u2022", classe: "idle" },
-    carregando: { rotulo: "Varredura em curso", detalhe: "Lendo invent\u00e1rio e consultando a OSV...", icone: "\u2026", classe: "carregando" },
-    verde: { rotulo: "Verde", detalhe: "Nenhuma vulnerabilidade conhecida encontrada.", icone: "\u2713", classe: "verde" },
+    idle: { rotulo: "Aguardando", detalhe: "Informe a pasta raiz para descobrir e varrer os projetos.", icone: "\u2022", classe: "idle" },
+    carregando: { rotulo: "Varredura em curso", detalhe: "Descobrindo projetos e consultando a OSV...", icone: "\u2026", classe: "carregando" },
+    verde: { rotulo: "Verde", detalhe: "Nenhuma vulnerabilidade conhecida nos projetos analisados.", icone: "\u2713", classe: "verde" },
     amarelo: { rotulo: "Amarelo", detalhe: "Aten\u00e7\u00e3o: vulnerabilidades encontradas. Priorize os reparos.", icone: "!", classe: "amarelo" },
-    vermelho: { rotulo: "Vermelho", detalhe: "Risco alto: mais de 10 vulnerabilidades encontradas.", icone: "\u2715", classe: "vermelho" },
-    inconclusivo: { rotulo: "Inconclusivo", detalhe: "Nenhum pacote de depend\u00eancia foi analisado neste caminho.", icone: "?", classe: "inconclusivo" },
+    vermelho: { rotulo: "Vermelho", detalhe: "Risco alto: mais de 10 vulnerabilidades no total.", icone: "\u2715", classe: "vermelho" },
+    inconclusivo: { rotulo: "Inconclusivo", detalhe: "Nenhum pacote analis\u00e1vel ou algum projeto ficou inconclusivo.", icone: "?", classe: "inconclusivo" },
     erro: { rotulo: "Erro", detalhe: "N\u00e3o foi poss\u00edvel concluir a varredura.", icone: "!", classe: "erro" }
   };
 
+  var SEMAFOROS_PROJETO = {
+    verde: { rotulo: "Verde", icone: "\u2713" },
+    amarelo: { rotulo: "Amarelo", icone: "!" },
+    vermelho: { rotulo: "Vermelho", icone: "\u2715" },
+    inconclusivo: { rotulo: "Inconclusivo", icone: "?" },
+    erro: { rotulo: "Erro", icone: "!" }
+  };
+
   document.title = "Vigia Supply Chain \u2014 Painel da Ponte";
+
+  function el(tag, classe, texto) {
+    var no = document.createElement(tag);
+    if (classe) no.className = classe;
+    if (texto !== undefined && texto !== null) no.textContent = String(texto);
+    return no;
+  }
+
+  function esperar(ms) {
+    return new Promise(function (resolve) { window.setTimeout(resolve, ms); });
+  }
+
+  function normalizarSemaforo(valor) {
+    var v = String(valor || "").toLowerCase();
+    return SEMAFOROS_PROJETO[v] ? v : "inconclusivo";
+  }
 
   function definirSemaforo(estado, detalhe) {
     var info = ESTADOS[estado] || ESTADOS.idle;
@@ -811,13 +1075,43 @@
     botao.disabled = ativo;
     botao.classList.toggle("carregando", ativo);
     progresso.hidden = !ativo;
-    btnTexto.textContent = ativo ? "Escaneando..." : "Escanear";
+    btnTexto.textContent = ativo ? "Varrendo..." : "Varrer projetos";
     if (ativo) {
       input.setAttribute("aria-busy", "true");
       definirSemaforo("carregando");
+      atualizarProgresso({ status: "descobrindo", total: 0, analisados: 0 });
     } else {
       input.removeAttribute("aria-busy");
     }
+  }
+
+  function atualizarProgresso(estado) {
+    var status = estado.status || "descobrindo";
+    var total = Number(estado.total) || 0;
+    var analisados = Number(estado.analisados) || 0;
+    var atual = estado.atual || "";
+
+    if (status === "descobrindo" || total === 0) {
+      if (status !== "descobrindo" && total === 0) {
+        progressoBarra.classList.remove("indeterminada");
+        progressoBarra.style.width = "100%";
+        progressoTexto.textContent = "Nenhum projeto encontrado";
+        progressoDetalhe.textContent = "";
+        return;
+      }
+      progressoBarra.classList.add("indeterminada");
+      progressoBarra.style.width = "";
+      progressoTexto.textContent = "Descobrindo projetos...";
+      progressoDetalhe.textContent = estado.raiz || input.value.trim();
+      return;
+    }
+
+    var pct = Math.max(0, Math.min(100, Math.round((analisados / total) * 100)));
+    progressoBarra.classList.remove("indeterminada");
+    progressoBarra.style.width = pct + "%";
+    progressoTexto.textContent = "Analisando " + analisados + " de " + total + " " + (total === 1 ? "projeto" : "projetos") + " (" + pct + "%)";
+    progressoDetalhe.textContent = atual ? ("Atual: " + atual) : "";
+    definirSemaforo("carregando", analisados + " de " + total + " projetos analisados. " + (atual ? "Analisando: " + atual : ""));
   }
 
   function mostrarErro(mensagem) {
@@ -830,22 +1124,33 @@
     erroTexto.textContent = "";
   }
 
+  function limparExportacao() {
+    toolbarExport.hidden = true;
+    btnExportHTML.setAttribute("href", "#");
+    btnExportJSON.setAttribute("href", "#");
+    btnExportHTML.setAttribute("aria-disabled", "true");
+    btnExportJSON.setAttribute("aria-disabled", "true");
+  }
+
   function limparResultado(mensagemVazio) {
+    statProjetos.textContent = "\u2014";
+    statProjetosSub.textContent = "descoberta aguardando";
     statPacotes.textContent = "\u2014";
     statPacotesSub.textContent = "invent\u00e1rio aguardando";
     statVulneraveis.textContent = "\u2014";
     statVulns.textContent = "\u2014";
     statReparos.textContent = "\u2014";
     statReparosSub.textContent = "comandos prontos para copiar";
-    corpoTabela.replaceChildren();
-    tabela.hidden = true;
+    listaProjetos.replaceChildren();
     vazio.hidden = false;
     vazio.textContent = mensagemVazio || "Nenhuma varredura realizada ainda.";
-    tabelaSub.textContent = "Ordenados por severidade (CVSS/OSV).";
+    tabelaSub.textContent = "Clique em um projeto para expandir os reparos.";
     tabelaOrigem.hidden = true;
     tabelaOrigem.textContent = "";
     avisosBox.hidden = true;
     avisosBox.replaceChildren();
+    limparExportacao();
+    definirSemaforo("idle");
   }
 
   function normalizarSeveridade(valor) {
@@ -855,13 +1160,6 @@
     if (v === "media" || v === "m\u00e9dia" || v === "medium" || v === "moderate") return { classe: "media", texto: "M\u00e9dia" };
     if (v === "baixa" || v === "low") return { classe: "baixa", texto: "Baixa" };
     return { classe: "desc", texto: "Desconhecida" };
-  }
-
-  function el(tag, classe, texto) {
-    var no = document.createElement(tag);
-    if (classe) no.className = classe;
-    if (texto !== undefined && texto !== null) no.textContent = String(texto);
-    return no;
   }
 
   function copiarTexto(texto, botaoCopiar) {
@@ -912,9 +1210,10 @@
     var tdPkg = document.createElement("td");
     tdPkg.appendChild(el("div", "pkg-nome", p.nome || "(sem nome)"));
     var qtd = vulns.length;
-    var meta = (p.ecossistema || "?") + " \u00b7 " + qtd + (qtd === 1 ? " vulnerabilidade" : " vulnerabilidades");
-    var tdPkgMeta = el("div", "pkg-meta", meta);
     var ids = vulns.map(function (v) { return v.id; }).filter(Boolean);
+    var meta = (p.ecossistema || "?") + " \u00b7 " + qtd + (qtd === 1 ? " vulnerabilidade" : " vulnerabilidades");
+    if (ids.length) meta += " \u00b7 " + ids.join(", ");
+    var tdPkgMeta = el("div", "pkg-meta", meta);
     if (ids.length) tdPkgMeta.title = ids.join(", ");
     tdPkg.appendChild(tdPkgMeta);
     tr.appendChild(tdPkg);
@@ -953,91 +1252,239 @@
     return tr;
   }
 
+  function criarDetalhesProjeto(p) {
+    var wrap = el("div", "projeto-detalhes");
+    wrap.hidden = true;
+
+    var info = el("div", "detalhes-info");
+    var ecos = Array.isArray(p.ecossistemas) ? p.ecossistemas : [];
+    ecos.forEach(function (eco) { info.appendChild(el("span", "tag", "ecossistema: " + eco)); });
+    var manifestos = Array.isArray(p.manifestos) ? p.manifestos : [];
+    manifestos.forEach(function (m) {
+      info.appendChild(el("span", "tag", (m.tipo || "?") + ": " + (m.caminho || "")));
+    });
+    if (info.childNodes.length) wrap.appendChild(info);
+
+    if (p.erro) {
+      wrap.appendChild(el("p", "projeto-msg erro", "Falha ao analisar este projeto: " + p.erro));
+      return wrap;
+    }
+
+    var avisos = Array.isArray(p.avisos) ? p.avisos : [];
+    avisos.forEach(function (a) { wrap.appendChild(el("p", "projeto-msg", "Aviso: " + a)); });
+
+    var pacotes = Array.isArray(p.pacotes) ? p.pacotes : [];
+    var vulneraveis = pacotes.filter(function (pkg) {
+      return Array.isArray(pkg.vulnerabilidades) && pkg.vulnerabilidades.length > 0;
+    });
+    var totalPacotes = typeof p.total_pacotes === "number" ? p.total_pacotes : pacotes.length;
+
+    if (totalPacotes === 0) {
+      wrap.appendChild(el("p", "projeto-msg inconclusivo", "Relat\u00f3rio inconclusivo: nenhum pacote de depend\u00eancia foi encontrado neste projeto."));
+      return wrap;
+    }
+    if (vulneraveis.length === 0) {
+      wrap.appendChild(el("p", "projeto-msg ok", "Nenhum reparo necess\u00e1rio: todas as depend\u00eancias analisadas est\u00e3o sem vulnerabilidades conhecidas."));
+      return wrap;
+    }
+
+    var scroll = el("div", "table-scroll");
+    var tabela = el("table");
+    var thead = el("thead");
+    var trHead = el("tr");
+    ["Severidade", "Pacote", "Vers\u00e3o atual", "Vers\u00e3o segura", "Comando de atualiza\u00e7\u00e3o"].forEach(function (titulo) {
+      var th = el("th", "", titulo);
+      th.scope = "col";
+      trHead.appendChild(th);
+    });
+    thead.appendChild(trHead);
+    tabela.appendChild(thead);
+    var tbody = el("tbody");
+    vulneraveis.forEach(function (pkg) { tbody.appendChild(criarLinhaReparo(pkg)); });
+    tabela.appendChild(tbody);
+    scroll.appendChild(tabela);
+    wrap.appendChild(scroll);
+    return wrap;
+  }
+
+  function criarItemProjeto(p) {
+    var estado = normalizarSemaforo(p.semaforo);
+    var metaSemaforo = SEMAFOROS_PROJETO[estado];
+    var article = el("article", "projeto");
+    article.setAttribute("data-estado", estado);
+
+    var toggle = el("button", "projeto-toggle");
+    toggle.type = "button";
+    toggle.setAttribute("aria-expanded", "false");
+
+    var sinal = el("span", "projeto-sinal");
+    sinal.setAttribute("aria-hidden", "true");
+    toggle.appendChild(sinal);
+
+    var principal = el("div", "projeto-principal");
+    var nomeLinha = el("div", "projeto-nome");
+    nomeLinha.appendChild(el("span", "", p.nome || p.relativo || "(sem nome)"));
+    var pill = el("span", "sem-pill sem-" + estado, metaSemaforo.icone + " " + metaSemaforo.rotulo);
+    nomeLinha.appendChild(pill);
+    principal.appendChild(nomeLinha);
+    var rel = el("div", "projeto-rel", p.relativo || p.caminho || "");
+    rel.title = p.caminho || "";
+    principal.appendChild(rel);
+    toggle.appendChild(principal);
+
+    var contagens = el("div", "projeto-contagens");
+    contagens.appendChild(el("span", "contagem", (p.total_pacotes || 0) + " pacote(s)"));
+    if ((p.total_vulnerabilidades || 0) > 0) {
+      contagens.appendChild(el("span", "contagem alerta", (p.total_vulnerabilidades || 0) + " vuln."));
+    }
+    if (p.erro) {
+      contagens.appendChild(el("span", "contagem alerta", "erro"));
+    }
+    toggle.appendChild(contagens);
+
+    var seta = el("span", "projeto-seta", "\u25B8");
+    seta.setAttribute("aria-hidden", "true");
+    toggle.appendChild(seta);
+
+    var detalhes = criarDetalhesProjeto(p);
+    detalhes.id = "detalhes-" + Math.random().toString(36).slice(2);
+    toggle.setAttribute("aria-controls", detalhes.id);
+
+    toggle.addEventListener("click", function () {
+      var aberto = !detalhes.hidden;
+      detalhes.hidden = aberto;
+      article.classList.toggle("aberto", !aberto);
+      toggle.setAttribute("aria-expanded", aberto ? "false" : "true");
+    });
+
+    article.appendChild(toggle);
+    article.appendChild(detalhes);
+    return article;
+  }
+
   function renderizarAvisos(avisos) {
     avisosBox.replaceChildren();
     if (!Array.isArray(avisos) || avisos.length === 0) {
       avisosBox.hidden = true;
       return;
     }
-    avisosBox.appendChild(el("strong", "", "Avisos da consulta"));
+    avisosBox.appendChild(el("strong", "", "Avisos da varredura"));
     var ul = document.createElement("ul");
     avisos.forEach(function (a) { ul.appendChild(el("li", "", a)); });
     avisosBox.appendChild(ul);
     avisosBox.hidden = false;
   }
 
-  function renderizarResultado(dados) {
-    var pacotes = Array.isArray(dados.pacotes) ? dados.pacotes : [];
-    var vulneraveis = pacotes.filter(function (p) { return Array.isArray(p.vulnerabilidades) && p.vulnerabilidades.length > 0; });
-    var totalPacotes = pacotes.length;
-    var totalVulns = typeof dados.total_vulnerabilidades === "number" ? dados.total_vulnerabilidades : 0;
-    var comCorrecao = vulneraveis.filter(function (p) { return !!p.versao_segura_sugerida; }).length;
-    var semCorrecao = vulneraveis.length - comCorrecao;
+  function renderizarVarredura(dados, idTrabalho) {
+    var projetos = Array.isArray(dados.projetos) ? dados.projetos : [];
+    var totais = dados.totais || {};
 
-    var ecossistemas = {};
-    pacotes.forEach(function (p) {
-      var eco = p.ecossistema || "?";
-      ecossistemas[eco] = (ecossistemas[eco] || 0) + 1;
+    statProjetos.textContent = String(totais.projetos || projetos.length);
+    statProjetosSub.textContent = "verde " + (totais.projetos_verde || 0) +
+      " \u00b7 amarelo " + (totais.projetos_amarelo || 0) +
+      " \u00b7 vermelho " + (totais.projetos_vermelho || 0) +
+      " \u00b7 inconclusivo " + (totais.projetos_inconclusivo || 0) +
+      " \u00b7 erro " + (totais.projetos_erro || 0);
+
+    var ecos = {};
+    projetos.forEach(function (p) {
+      (Array.isArray(p.ecossistemas) ? p.ecossistemas : []).forEach(function (eco) {
+        ecos[eco] = (ecos[eco] || 0) + 1;
+      });
     });
-    var resumoEco = Object.keys(ecossistemas).map(function (k) { return k + ": " + ecossistemas[k]; }).join(" \u00b7 ");
+    var resumoEco = Object.keys(ecos).sort().map(function (k) { return k + ": " + ecos[k]; }).join(" \u00b7 ");
+
+    var totalPacotes = totais.pacotes || 0;
+    var totalVulnPacotes = totais.pacotes_vulneraveis || 0;
+    var totalVulns = totais.vulnerabilidades || 0;
+    var totalReparos = totais.reparos || 0;
+    var semCorrecao = Math.max(0, totalVulnPacotes - totalReparos);
 
     statPacotes.textContent = String(totalPacotes);
     statPacotesSub.textContent = resumoEco || "nenhum ecossistema detectado";
-    statVulneraveis.textContent = String(vulneraveis.length);
+    statVulneraveis.textContent = String(totalVulnPacotes);
     statVulns.textContent = String(totalVulns);
-    statReparos.textContent = String(comCorrecao);
-    statReparosSub.textContent = semCorrecao > 0 ? semCorrecao + (semCorrecao === 1 ? " sem corre\u00e7\u00e3o publicada" : " sem corre\u00e7\u00e3o publicada") : "todos com vers\u00e3o segura";
+    statReparos.textContent = String(totalReparos);
+    statReparosSub.textContent = semCorrecao > 0 ? semCorrecao + " sem corre\u00e7\u00e3o publicada" : "todos com vers\u00e3o segura";
 
     var estado = String(dados.semaforo || "inconclusivo").toLowerCase();
     if (!ESTADOS[estado] || estado === "idle" || estado === "carregando") estado = "inconclusivo";
     var detalhe = null;
-    if (estado === "verde") {
+    var totalProjetos = totais.projetos || projetos.length;
+    if (totalProjetos === 0) {
+      detalhe = "Nenhum projeto com manifesto suportado foi encontrado nesta pasta.";
+      estado = "inconclusivo";
+    } else if (estado === "verde") {
       detalhe = "Nenhuma das " + totalPacotes + " depend\u00eancias analisadas tem vulnerabilidade conhecida na OSV.";
     } else if (estado === "amarelo") {
-      detalhe = totalVulns + (totalVulns === 1 ? " vulnerabilidade encontrada" : " vulnerabilidades encontradas") + " em " + vulneraveis.length + (vulneraveis.length === 1 ? " pacote." : " pacotes.");
+      detalhe = totalVulns + (totalVulns === 1 ? " vulnerabilidade encontrada" : " vulnerabilidades encontradas") + " em " + totalVulnPacotes + (totalVulnPacotes === 1 ? " pacote." : " pacotes.");
     } else if (estado === "vermelho") {
-      detalhe = "Risco alto: " + totalVulns + " vulnerabilidades em " + vulneraveis.length + " pacotes. Aja antes de entregar.";
-    } else if (totalPacotes === 0) {
-      detalhe = "Nenhum lockfile ou depend\u00eancia reconhecida foi encontrado neste caminho.";
+      detalhe = "Risco alto: " + totalVulns + " vulnerabilidades em " + totalVulnPacotes + " pacotes. Aja antes de entregar.";
+    } else if ((totais.projetos_erro || 0) > 0) {
+      detalhe = totais.projetos_erro + " projeto(s) com erro de an\u00e1lise; veja os detalhes na lista.";
+    } else {
+      detalhe = "H\u00e1 projeto(s) sem depend\u00eancias analis\u00e1veis; o resultado geral fica inconclusivo.";
     }
     definirSemaforo(estado, detalhe);
 
-    corpoTabela.replaceChildren();
-    vulneraveis.forEach(function (p) { corpoTabela.appendChild(criarLinhaReparo(p)); });
+    listaProjetos.replaceChildren();
+    projetos.forEach(function (p) { listaProjetos.appendChild(criarItemProjeto(p)); });
 
-    if (totalPacotes > 0 && dados.projeto) {
-      tabelaOrigem.textContent = dados.projeto;
-      tabelaOrigem.title = dados.projeto;
-      tabelaOrigem.hidden = false;
+    if (totalProjetos > 0) {
+      vazio.hidden = true;
+      tabelaSub.textContent = totalProjetos + (totalProjetos === 1 ? " projeto encontrado" : " projetos encontrados") + ". Clique em um projeto para expandir os reparos.";
+      tabelaOrigem.textContent = dados.raiz || "";
+      tabelaOrigem.title = dados.raiz || "";
+      tabelaOrigem.hidden = !dados.raiz;
     } else {
+      vazio.hidden = false;
+      vazio.textContent = "Nenhum projeto com manifesto suportado foi encontrado nesta pasta.";
+      tabelaSub.textContent = "A descoberta respeitou os diret\u00f3rios ignorados.";
       tabelaOrigem.hidden = true;
-      tabelaOrigem.textContent = "";
     }
 
-    if (vulneraveis.length > 0) {
-      tabela.hidden = false;
-      vazio.hidden = true;
-      tabelaSub.textContent = vulneraveis.length + (vulneraveis.length === 1 ? " reparo priorizado" : " reparos priorizados") + " por severidade (CVSS/OSV).";
+    if (idTrabalho) {
+      btnExportHTML.setAttribute("href", "/api/varrer/" + encodeURIComponent(idTrabalho) + "/html");
+      btnExportJSON.setAttribute("href", "/api/varrer/" + encodeURIComponent(idTrabalho) + "/json");
+      btnExportHTML.setAttribute("aria-disabled", "false");
+      btnExportJSON.setAttribute("aria-disabled", "false");
+      toolbarInfo.textContent = "Varredura conclu\u00edda: " + totalProjetos + (totalProjetos === 1 ? " projeto" : " projetos") + " em " + (dados.raiz || "");
+      toolbarExport.hidden = false;
     } else {
-      tabela.hidden = true;
-      vazio.hidden = false;
-      if (totalPacotes === 0) {
-        vazio.textContent = "Nenhum pacote de depend\u00eancia foi encontrado neste projeto. O relat\u00f3rio fica inconclusivo.";
-        tabelaSub.textContent = "Sem invent\u00e1rio analis\u00e1vel neste caminho.";
-      } else {
-        vazio.textContent = "Nenhum reparo necess\u00e1rio: todas as depend\u00eancias analisadas est\u00e3o sem vulnerabilidades conhecidas.";
-        tabelaSub.textContent = "Nenhuma a\u00e7\u00e3o pendente.";
-      }
+      limparExportacao();
     }
 
     renderizarAvisos(dados.avisos);
   }
 
-  async function escanear(caminho) {
+  async function acompanharVarredura(id) {
+    while (true) {
+      var resp = await fetch("/api/varrer/" + encodeURIComponent(id), { cache: "no-store" });
+      var estado = null;
+      try { estado = await resp.json(); } catch (e) { estado = null; }
+      if (!resp.ok) {
+        var msgErro = estado && estado.erro ? estado.erro : "O servidor respondeu com status " + resp.status + ".";
+        throw new Error(msgErro);
+      }
+      if (!estado) throw new Error("Resposta vazia do servidor.");
+      atualizarProgresso(estado);
+      if (estado.status === "concluido") {
+        if (!estado.resultado) throw new Error("Varredura conclu\u00edda sem resultado.");
+        renderizarVarredura(estado.resultado, id);
+        return;
+      }
+      if (estado.status === "erro") {
+        throw new Error(estado.erro || "Falha na varredura.");
+      }
+      await esperar(350);
+    }
+  }
+
+  async function varrer(caminho) {
     ocultarErro();
     definirCarregando(true);
     try {
-      var resp = await fetch("/api/analise", {
+      var resp = await fetch("/api/varrer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ caminho: caminho })
@@ -1048,12 +1495,12 @@
         var msg = dados && dados.erro ? dados.erro : "O servidor respondeu com status " + resp.status + ".";
         throw new Error(msg);
       }
-      if (!dados) throw new Error("Resposta vazia do servidor.");
-      renderizarResultado(dados);
+      if (!dados || !dados.id) throw new Error("Resposta inv\u00e1lida do servidor.");
+      await acompanharVarredura(dados.id);
     } catch (err) {
       limparResultado("Varredura n\u00e3o conclu\u00edda.");
       definirSemaforo("erro");
-      mostrarErro(err && err.message ? err.message : "Falha inesperada ao escanear o projeto.");
+      mostrarErro(err && err.message ? err.message : "Falha inesperada ao varrer os projetos.");
     } finally {
       definirCarregando(false);
     }
@@ -1064,12 +1511,12 @@
     if (botao.disabled) return;
     var caminho = input.value.trim();
     if (!caminho) {
-      mostrarErro("Informe o caminho do projeto para escanear.");
+      mostrarErro("Informe a pasta raiz para varrer os projetos.");
       input.focus();
       return;
     }
     input.value = caminho;
-    escanear(caminho);
+    varrer(caminho);
   });
 
   input.addEventListener("input", function () {

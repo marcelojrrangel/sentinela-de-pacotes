@@ -10,7 +10,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/marcelojrrangel/vigia-supply-chain/internal/analise"
 	"github.com/marcelojrrangel/vigia-supply-chain/internal/osv"
 	"github.com/marcelojrrangel/vigia-supply-chain/internal/relatorio"
 )
@@ -136,13 +138,18 @@ func TestPaginaInicialEmbutida(t *testing.T) {
 	corpo := rec.Body.String()
 	for _, marcador := range []string{
 		"Vigia Supply Chain",
-		"Escanear",
+		"Varrer projetos",
 		"id=\"form-scan\"",
 		"id=\"caminho\"",
 		"id=\"semaforo\"",
-		"id=\"tabela-reparos\"",
+		"id=\"progresso\"",
+		"id=\"lista-projetos\"",
+		"id=\"btn-export-html\"",
+		"id=\"btn-export-json\"",
+		"Exportar HTML",
+		"Baixar JSON",
 		"Copiar",
-		"/api/analise",
+		"/api/varrer",
 	} {
 		if !strings.Contains(corpo, marcador) {
 			t.Errorf("pagina nao contem %q", marcador)
@@ -329,6 +336,332 @@ func TestAnaliseErroOSVRetornaMensagemClara(t *testing.T) {
 	}
 	if !strings.Contains(resp.Erro, "erro ao analisar o projeto") || !strings.Contains(resp.Erro, "consultar OSV") {
 		t.Errorf("erro = %q, esperado mensagem clara sobre OSV", resp.Erro)
+	}
+}
+
+func criarProjetoNPMEm(t *testing.T, dir string, pacotes map[string]string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	packages := map[string]any{"": map[string]string{"name": "projeto-teste"}}
+	for nome, versao := range pacotes {
+		packages["node_modules/"+nome] = map[string]string{"version": versao}
+	}
+	dados, err := json.Marshal(map[string]any{
+		"name":            "projeto-teste",
+		"lockfileVersion": 3,
+		"packages":        packages,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "package-lock.json"), dados, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func aguardarVarredura(t *testing.T, h http.Handler, id string) estadoVarredura {
+	t.Helper()
+	prazo := time.Now().Add(5 * time.Second)
+	for {
+		rec := requisitar(h, http.MethodGet, "/api/varrer/"+id, "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /api/varrer/%s status = %d; corpo = %s", id, rec.Code, rec.Body.String())
+		}
+		var estado estadoVarredura
+		if err := json.Unmarshal(rec.Body.Bytes(), &estado); err != nil {
+			t.Fatalf("JSON de estado invalido: %v; corpo = %s", err, rec.Body.String())
+		}
+		if estado.Status == statusConcluido || estado.Status == statusErro {
+			return estado
+		}
+		if time.Now().After(prazo) {
+			t.Fatalf("varredura %s nao terminou a tempo: %+v", id, estado)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func iniciarVarreduraTeste(t *testing.T, h http.Handler, caminho string) string {
+	t.Helper()
+	rec := requisitar(h, http.MethodPost, "/api/varrer", corpoJSONCaminho(t, caminho))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("POST /api/varrer status = %d, esperado 202; corpo = %s", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		ID   string `json:"id"`
+		Raiz string `json:"raiz"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("JSON invalido: %v; corpo = %s", err, rec.Body.String())
+	}
+	if resp.ID == "" {
+		t.Fatal("id da varredura vazio")
+	}
+	return resp.ID
+}
+
+func TestVarreduraRecursivaAgrupadaEExportacao(t *testing.T) {
+	srvOSV, _ := servidorOSVSimulado(t)
+	cliente := osv.NewClient()
+	cliente.BaseURL = srvOSV.URL
+	cliente.HTTP = srvOSV.Client()
+	h := NovoHandler(cliente).Rotas()
+
+	raiz := t.TempDir()
+	criarProjetoNPMEm(t, filepath.Join(raiz, "app-a"), map[string]string{"lodash": "4.17.20", "left-pad": "1.3.0"})
+	criarProjetoNPMEm(t, filepath.Join(raiz, "app-b"), map[string]string{"left-pad": "1.3.0"})
+	if err := os.MkdirAll(filepath.Join(raiz, "api"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(raiz, "api", "requirements.txt"), []byte("requests==2.31.0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Ignorado: nao pode aparecer nos resultados.
+	criarProjetoNPMEm(t, filepath.Join(raiz, "node_modules", "ignorado"), map[string]string{"lodash": "4.17.20"})
+
+	id := iniciarVarreduraTeste(t, h, raiz)
+	estado := aguardarVarredura(t, h, id)
+	if estado.Status != statusConcluido {
+		t.Fatalf("status = %q, esperado concluido; erro = %s", estado.Status, estado.Erro)
+	}
+	if estado.Total != 3 || estado.Analisados != 3 {
+		t.Errorf("progresso final = %d/%d, esperado 3/3", estado.Analisados, estado.Total)
+	}
+	if estado.Resultado == nil {
+		t.Fatal("resultado ausente")
+	}
+	res := estado.Resultado
+	if res.Semaforo != relatorio.Amarelo {
+		t.Errorf("semaforo geral = %q, esperado amarelo", res.Semaforo)
+	}
+	if res.Totais.Projetos != 3 || res.Totais.Pacotes != 4 || res.Totais.PacotesVulneraveis != 1 ||
+		res.Totais.Vulnerabilidades != 1 || res.Totais.Reparos != 1 {
+		t.Errorf("totais inesperados: %+v", res.Totais)
+	}
+	if res.Totais.ProjetosVerde != 2 || res.Totais.ProjetosAmarelo != 1 {
+		t.Errorf("contagem por semaforo inesperada: %+v", res.Totais)
+	}
+	if len(res.Projetos) != 3 {
+		t.Fatalf("esperado 3 projetos, obteve %d", len(res.Projetos))
+	}
+	porRel := map[string]analise.ProjetoVarredura{}
+	for _, p := range res.Projetos {
+		porRel[p.Relativo] = p
+	}
+	for _, rel := range []string{"api", "app-a", "app-b"} {
+		if _, ok := porRel[rel]; !ok {
+			t.Errorf("projeto %q ausente: %+v", rel, res.Projetos)
+		}
+	}
+	if _, ok := porRel[filepath.ToSlash(filepath.Join("node_modules", "ignorado"))]; ok {
+		t.Error("projeto em node_modules nao deveria ser descoberto")
+	}
+	if p := porRel["app-a"]; p.Semaforo != relatorio.Amarelo || p.TotalPacotes != 2 || p.TotalVulnerabilidades != 1 || p.TotalReparos != 1 {
+		t.Errorf("projeto app-a inesperado: %+v", p)
+	}
+	if p := porRel["app-b"]; p.Semaforo != relatorio.Verde || p.TotalPacotes != 1 {
+		t.Errorf("projeto app-b inesperado: %+v", p)
+	}
+	if p := porRel["api"]; p.Semaforo != relatorio.Verde || p.TotalPacotes != 1 || len(p.Ecossistemas) != 1 || p.Ecossistemas[0] != "pypi" {
+		t.Errorf("projeto api inesperado: %+v", p)
+	}
+
+	// Exportacao JSON como download.
+	recJSON := requisitar(h, http.MethodGet, "/api/varrer/"+id+"/json", "")
+	if recJSON.Code != http.StatusOK {
+		t.Fatalf("export JSON status = %d; corpo = %s", recJSON.Code, recJSON.Body.String())
+	}
+	if ct := recJSON.Header().Get("Content-Type"); ct != "application/json; charset=utf-8" {
+		t.Errorf("Content-Type JSON = %q", ct)
+	}
+	if cd := recJSON.Header().Get("Content-Disposition"); !strings.Contains(cd, "attachment") || !strings.Contains(cd, "vigia-relatorio.json") {
+		t.Errorf("Content-Disposition JSON = %q", cd)
+	}
+	var exportado analise.Varredura
+	if err := json.Unmarshal(recJSON.Body.Bytes(), &exportado); err != nil {
+		t.Fatalf("JSON exportado invalido: %v", err)
+	}
+	if exportado.Raiz != res.Raiz || exportado.Totais.Projetos != 3 || exportado.Semaforo != relatorio.Amarelo {
+		t.Errorf("JSON exportado inesperado: %+v", exportado)
+	}
+
+	// Exportacao HTML standalone imprimivel.
+	recHTML := requisitar(h, http.MethodGet, "/api/varrer/"+id+"/html", "")
+	if recHTML.Code != http.StatusOK {
+		t.Fatalf("export HTML status = %d; corpo = %s", recHTML.Code, recHTML.Body.String())
+	}
+	if ct := recHTML.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Errorf("Content-Type HTML = %q", ct)
+	}
+	if cd := recHTML.Header().Get("Content-Disposition"); !strings.Contains(cd, "inline") {
+		t.Errorf("Content-Disposition HTML = %q", cd)
+	}
+	pagina := recHTML.Body.String()
+	for _, trecho := range []string{
+		"<!DOCTYPE html>",
+		"Vigia Supply Chain",
+		"@media print",
+		"window.print()",
+		"app-a",
+		"app-b",
+		"api",
+		"4.17.21",
+		"npm install lodash@4.17.21",
+	} {
+		if !strings.Contains(pagina, trecho) {
+			t.Errorf("HTML exportado nao contem %q", trecho)
+		}
+	}
+	if strings.Contains(pagina, "<link") || strings.Contains(pagina, "http://") || strings.Contains(pagina, "https://") {
+		t.Error("HTML exportado deveria ser standalone, sem recursos externos")
+	}
+
+	// IDs invalidos.
+	if rec := requisitar(h, http.MethodGet, "/api/varrer/nao-existe", ""); rec.Code != http.StatusNotFound {
+		t.Errorf("GET varredura inexistente status = %d, esperado 404", rec.Code)
+	}
+	if rec := requisitar(h, http.MethodGet, "/api/varrer/nao-existe/json", ""); rec.Code != http.StatusNotFound {
+		t.Errorf("GET json inexistente status = %d, esperado 404", rec.Code)
+	}
+	if rec := requisitar(h, http.MethodGet, "/api/varrer/nao-existe/html", ""); rec.Code != http.StatusNotFound {
+		t.Errorf("GET html inexistente status = %d, esperado 404", rec.Code)
+	}
+}
+
+func TestVarreduraRecursivaEntradasInvalidas(t *testing.T) {
+	h := NovoHandler(nil).Rotas()
+	dir := t.TempDir()
+	arquivo := filepath.Join(dir, "arquivo.txt")
+	if err := os.WriteFile(arquivo, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		nome  string
+		corpo string
+	}{
+		{"corpo vazio", ""},
+		{"json invalido", "{"},
+		{"caminho vazio", `{"caminho":"  "}`},
+		{"caminho inexistente", corpoJSONCaminho(t, filepath.Join(dir, "nao-existe"))},
+		{"caminho arquivo", corpoJSONCaminho(t, arquivo)},
+	} {
+		t.Run(c.nome, func(t *testing.T) {
+			rec := requisitar(h, http.MethodPost, "/api/varrer", c.corpo)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, esperado 400; corpo = %s", rec.Code, rec.Body.String())
+			}
+			var resp respostaErro
+			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+				t.Fatalf("JSON de erro invalido: %v", err)
+			}
+			if resp.Erro == "" {
+				t.Error("mensagem de erro vazia")
+			}
+		})
+	}
+}
+
+func TestVarreduraRecursivaReportaProgressoEPendencia(t *testing.T) {
+	h := NovoHandler(nil)
+	chegouPrimeiro := make(chan struct{})
+	chegouSegundo := make(chan struct{})
+	liberarPrimeiro := make(chan struct{})
+	liberarSegundo := make(chan struct{})
+
+	h.scanRaiz = func(raiz string, progresso func(analise.Progresso)) (*analise.Varredura, error) {
+		progresso(analise.Progresso{Fase: analise.FaseDescoberta, Total: 2})
+		progresso(analise.Progresso{Fase: analise.FaseAnalise, Total: 2, Analisados: 0, Atual: "projeto-A"})
+		close(chegouPrimeiro)
+		<-liberarPrimeiro
+		progresso(analise.Progresso{Fase: analise.FaseAnalise, Total: 2, Analisados: 1, Atual: "projeto-B"})
+		close(chegouSegundo)
+		<-liberarSegundo
+		progresso(analise.Progresso{Fase: analise.FaseConcluida, Total: 2, Analisados: 2})
+		return &analise.Varredura{
+			Raiz:     raiz,
+			Semaforo: relatorio.Verde,
+			Totais:   analise.Totais{Projetos: 2, ProjetosVerde: 2},
+			Projetos: []analise.ProjetoVarredura{
+				{Nome: "projeto-A", Relativo: "projeto-A", Semaforo: relatorio.Verde, Pacotes: []relatorio.PacoteResumo{}},
+				{Nome: "projeto-B", Relativo: "projeto-B", Semaforo: relatorio.Verde, Pacotes: []relatorio.PacoteResumo{}},
+			},
+		}, nil
+	}
+	rotas := h.Rotas()
+	id := iniciarVarreduraTeste(t, rotas, t.TempDir())
+
+	esperarCanal := func(ch <-chan struct{}, nome string) {
+		t.Helper()
+		select {
+		case <-ch:
+		case <-time.After(3 * time.Second):
+			t.Fatalf("timeout aguardando %s", nome)
+		}
+	}
+	esperarCanal(chegouPrimeiro, "primeiro progresso")
+
+	rec := requisitar(rotas, http.MethodGet, "/api/varrer/"+id, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	var estado estadoVarredura
+	if err := json.Unmarshal(rec.Body.Bytes(), &estado); err != nil {
+		t.Fatal(err)
+	}
+	if estado.Status != statusAnalisando || estado.Total != 2 || estado.Analisados != 0 || estado.Atual != "projeto-A" {
+		t.Errorf("estado intermediario 1 inesperado: %+v", estado)
+	}
+	if estado.Resultado != nil {
+		t.Error("resultado nao deveria estar disponivel durante a varredura")
+	}
+	for _, alvo := range []string{"/json", "/html"} {
+		recExp := requisitar(rotas, http.MethodGet, "/api/varrer/"+id+alvo, "")
+		if recExp.Code != http.StatusConflict {
+			t.Errorf("export %s durante varredura status = %d, esperado 409", alvo, recExp.Code)
+		}
+		var resp respostaErro
+		if err := json.Unmarshal(recExp.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(resp.Erro, "andamento") {
+			t.Errorf("erro = %q, esperado mencionar andamento", resp.Erro)
+		}
+	}
+
+	close(liberarPrimeiro)
+	esperarCanal(chegouSegundo, "segundo progresso")
+
+	rec2 := requisitar(rotas, http.MethodGet, "/api/varrer/"+id, "")
+	var estado2 estadoVarredura
+	if err := json.Unmarshal(rec2.Body.Bytes(), &estado2); err != nil {
+		t.Fatal(err)
+	}
+	if estado2.Status != statusAnalisando || estado2.Analisados != 1 || estado2.Atual != "projeto-B" {
+		t.Errorf("estado intermediario 2 inesperado: %+v", estado2)
+	}
+
+	close(liberarSegundo)
+	final := aguardarVarredura(t, rotas, id)
+	if final.Status != statusConcluido || final.Total != 2 || final.Analisados != 2 || final.Resultado == nil {
+		t.Errorf("estado final inesperado: %+v", final)
+	}
+}
+
+func TestVarreduraRecursivaErroNoScanner(t *testing.T) {
+	h := NovoHandler(nil)
+	h.scanRaiz = func(raiz string, progresso func(analise.Progresso)) (*analise.Varredura, error) {
+		return nil, os.ErrPermission
+	}
+	rotas := h.Rotas()
+	id := iniciarVarreduraTeste(t, rotas, t.TempDir())
+	estado := aguardarVarredura(t, rotas, id)
+	if estado.Status != statusErro || !strings.Contains(estado.Erro, "permission") {
+		t.Errorf("estado de erro inesperado: %+v", estado)
+	}
+	if rec := requisitar(rotas, http.MethodGet, "/api/varrer/"+id+"/json", ""); rec.Code != http.StatusConflict {
+		t.Errorf("export apos erro status = %d, esperado 409", rec.Code)
 	}
 }
 

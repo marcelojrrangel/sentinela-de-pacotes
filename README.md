@@ -2,9 +2,14 @@
 
 Analisador de cadeia de suprimentos de software para projetos Node.js (NPM), Python (PyPI)
 e .NET (NuGet), consultando a base de vulnerabilidades [OSV](https://api.osv.dev) e
-classificando o risco com um semáforo (verde / amarelo / vermelho) no terminal, em JSON
-ou em um painel web local. Para cada pacote vulnerável, sugere a versão corrigida e o
-comando de atualização do ecossistema, ordenando os reparos por severidade (CVSS/OSV).
+classificando o risco com um semáforo (verde / amarelo / vermelho) no terminal, em JSON,
+em um painel web local ou em relatório HTML standalone imprimível para PDF. Para cada
+pacote vulnerável, sugere a versão corrigida e o comando de atualização do ecossistema,
+ordenando os reparos por severidade (CVSS/OSV).
+
+Também faz **varredura recursiva** a partir de uma pasta raiz (ex.: `D:\projetos`):
+descobre projetos suportados, respeita diretórios ignorados, agrupa os resultados por
+pasta de projeto e consolida totais e semáforo geral.
 
 ## Visão
 
@@ -28,6 +33,25 @@ ecossistemas enviados à OSV são `npm`, `PyPI` e `NuGet`.
 
 Objetivo: detecção rápida de dependências vulneráveis antes de entregar código em produção,
 sem segredos nem chaves de API (a OSV é pública e não requer autenticação).
+
+## Varredura recursiva e agrupamento
+
+A partir de uma pasta raiz, o Vigia percorre a árvore recursivamente e ignora os
+diretórios `.git`, `node_modules`, `bin`, `obj`, `.vs`, `venv`, `.venv`, `Library` e
+`testdata` em qualquer nível. São detectados os manifestos suportados:
+
+- `package-lock.json` (npm)
+- `requirements.txt` (PyPI)
+- `packages.lock.json` (NuGet)
+- `*.csproj` (NuGet) e `Directory.Packages.props` (Central Package Management)
+
+O resultado é **agrupado por pasta de projeto**: manifestos na mesma pasta formam um único
+projeto; arquivos `.csproj` aninhados são agrupados na pasta do `Directory.Packages.props`
+mais próximo (subindo até a raiz), e cada pasta de projeto lista seus manifestos e
+ecossistemas. Os projetos são analisados com o mesmo cliente OSV (cache compartilhado) e o
+relatório consolidado traz totais gerais, contagem de projetos por semáforo, semáforo geral
+e os reparos de cada projeto. Falhas em um projeto não interrompem os demais: ele fica com
+semáforo `erro` e a mensagem registrada.
 
 ## Sugestões de reparo e severidade
 
@@ -53,9 +77,16 @@ e, como fallback, `database_specific.severity`. O terminal exibe o **top 10 repa
 ```
 vigia-supply-chain/
 ├── cmd/vigia/
-│   └── main.go          # ponto de entrada: flags -projeto, -json e -web
+│   └── main.go          # ponto de entrada: flags -projeto, -json, -recursivo, -html e -web
 ├── internal/analise/
-│   └── analise.go       # orquestracao compartilhada (inventario + OSV + relatorio)
+│   ├── analise.go       # orquestracao compartilhada (inventario + OSV + relatorio)
+│   └── varredura.go     # varredura recursiva, agrupamento, totais e progresso
+├── internal/descoberta/
+│   ├── descoberta.go    # descoberta recursiva de projetos, ignores e agrupamento por pasta
+│   └── descoberta_test.go
+├── internal/exportacao/
+│   ├── exportacao.go    # relatorio HTML standalone imprimivel (PDF) e JSON
+│   └── exportacao_test.go
 ├── internal/web/
 │   ├── web.go           # servidor HTTP em 127.0.0.1:8770, rotas e API JSON
 │   ├── index.html       # pagina unica embutida com go:embed (HTML/CSS/JS)
@@ -86,8 +117,14 @@ Camadas:
 
 - `cmd/vigia`: orquestração da linha de comando (flags, chamada do núcleo e saída).
 - `internal/analise`: orquestração reutilizada pelo CLI e pelo painel web; lê o inventário,
-  consulta a OSV (com cache em memória) e gera o relatório.
-- `internal/web`: painel local com página única embutida e API `POST /api/analise`.
+  consulta a OSV (com cache em memória), gera o relatório e executa a varredura recursiva
+  agrupada com callback de progresso.
+- `internal/descoberta`: descoberta recursiva de projetos com ignores e agrupamento por
+  pasta (incluindo resolução de `.csproj` para o `Directory.Packages.props` mais próximo).
+- `internal/exportacao`: geração do relatório HTML standalone (CSS embutido, botão
+  Imprimir/Salvar PDF e `@media print`) e do JSON para download.
+- `internal/web`: painel local com página única embutida, API de análise de projeto único,
+  API assíncrona de varredura recursiva com progresso e endpoints de exportação.
 - `internal/inventario`: parsers de lockfiles NPM/PyPI/NuGet, `.csproj` e lista de extensões do VS Code.
 - `internal/osv`: cliente HTTP para `POST /v1/querybatch` e `GET /v1/vulns/{id}` da OSV,
   com cache em memória dos detalhes, extração de versões corrigidas e classificação de severidade.
@@ -120,27 +157,46 @@ go build -o vigia.exe ./cmd/vigia
 # http://127.0.0.1:8770
 ```
 
-No painel você informa o caminho do projeto e clica em **Escanear** (ou pressiona Enter):
+No painel você informa a **pasta raiz** (ex.: `D:\projetos`) e clica em **Varrer projetos**
+(ou pressiona Enter):
 
-- **Semáforo grande** de risco (verde, amarelo, vermelho ou inconclusivo);
-- **Cards de resumo** com pacotes analisados, pacotes vulneráveis, total de
-  vulnerabilidades e reparos com versão segura;
-- **Tabela de reparos** ordenada por severidade (CVSS/OSV) com versão atual, versão segura
-  sugerida, comando de atualização copiável e mitigação quando não há correção publicada;
-- **Estado de carregamento** (botão, barra e pulso no semáforo) e **erro claro** em caso de
-  caminho inválido, JSON malformado, falha de inventário ou indisponibilidade da OSV.
+- **Progresso real da varredura**: barra com percentual, projetos analisados/total e o
+  caminho do projeto atual, atualizado por polling do estado da varredura;
+- **Semáforo geral** consolidado (verde, amarelo, vermelho, inconclusivo ou erro);
+- **Cards de totais gerais**: projetos (com quebra por semáforo), pacotes analisados,
+  pacotes vulneráveis, total de vulnerabilidades e reparos com versão segura;
+- **Lista de projetos** com o semáforo de cada um, ecossistemas, contagem de pacotes e
+  vulnerabilidades; **clicar no projeto expande os reparos** (tabela por severidade com
+  versão atual, versão segura sugerida, comando copiável e mitigação quando não há correção);
+- **Exportação**: **Exportar HTML (PDF)** abre o relatório standalone (abrindo em nova aba)
+  com botão *Imprimir / Salvar PDF* e estilos `@media print`; **Baixar JSON** baixa o
+  relatório completo da varredura;
+- **Estado de carregamento** e **erro claro** em caso de caminho inválido, JSON malformado,
+  falha de inventário ou indisponibilidade da OSV.
 
 A API usada pela página também pode ser testada localmente:
 
 ```bash
+# projeto único (sincrono)
 curl -s -X POST http://127.0.0.1:8770/api/analise \
   -H "Content-Type: application/json" \
   -d '{"caminho":"/caminho/do/projeto"}'
+
+# varredura recursiva assincrona: retorna 202 com o id
+curl -s -X POST http://127.0.0.1:8770/api/varrer \
+  -H "Content-Type: application/json" \
+  -d '{"caminho":"D:\\projetos"}'
+
+# progresso/resultado, exportacao JSON e HTML standalone
+curl -s http://127.0.0.1:8770/api/varrer/<id>
+curl -s -OJ http://127.0.0.1:8770/api/varrer/<id>/json
+curl -s http://127.0.0.1:8770/api/varrer/<id>/html
 ```
 
 O handler HTTP é coberto por testes com `httptest` (página embutida, sucesso com OSV
-simulada, cache de detalhes, relatório inconclusivo, validações de entrada, erro da OSV e
-restrição de endereço).
+simulada, cache de detalhes, relatório inconclusivo, validações de entrada, erro da OSV,
+varredura recursiva agrupada, progresso assíncrono, exportação JSON/HTML e restrição de
+endereço). A descoberta, o agrupamento e a exportação têm testes dedicados.
 
 ## Roadmap
 
@@ -151,6 +207,8 @@ restrição de endereço).
 - [x] Sugestões de reparo: versão corrigida (OSV `fixed`), comando por ecossistema,
   mitigação genérica e ordenação por severidade/CVSS
 - [x] Painel web local (`-web` em `127.0.0.1:8770`) com página única embutida via `go:embed`, API JSON e testes com `httptest`
+- [x] Varredura recursiva a partir de uma pasta raiz (ideia do Marcelo): descoberta com ignores, agrupamento por pasta de projeto, totais gerais, semáforo por projeto e progresso
+- [x] Exportação do relatório: HTML standalone imprimível para PDF pelo navegador e download JSON
 - [ ] CLI robusta: flag -saida para escrever arquivo de relatório
 - [ ] Suporte a `package.json` (dependências diretas + devDependencies)
 - [ ] Suporte a `Pipfile.lock` e `poetry.lock`
@@ -169,6 +227,13 @@ vigia -projeto ./caminho/do/projeto
 
 # Execução com relatório em JSON
 vigia -projeto ./caminho/do/projeto -json
+
+# Varredura recursiva de uma pasta raiz (agrupada por projeto)
+vigia -projeto D:\projetos -recursivo
+
+# Varredura recursiva em JSON ou gravando relatório HTML standalone
+vigia -projeto D:\projetos -recursivo -json
+vigia -projeto D:\projetos -recursivo -html relatorio.html
 
 # Painel web local em http://127.0.0.1:8770
 vigia -web
