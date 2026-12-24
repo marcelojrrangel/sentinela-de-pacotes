@@ -36,7 +36,11 @@ func main() {
 	for _, p := range inv.Python {
 		pythonOSV = append(pythonOSV, osv.PacoteInventario{Nome: p.Nome, Versao: p.Versao})
 	}
-	pacotesOSV := osv.MapearInventario(npmOSV, pythonOSV)
+	nugetOSV := make([]osv.PacoteInventario, 0, len(inv.NuGet))
+	for _, p := range inv.NuGet {
+		nugetOSV = append(nugetOSV, osv.PacoteInventario{Nome: p.Nome, Versao: p.Versao})
+	}
+	pacotesOSV := osv.MapearInventario(npmOSV, pythonOSV, nugetOSV)
 	vulns, err := client.ConsultarBatch(pacotesOSV)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "erro ao consultar OSV: %v\n", err)

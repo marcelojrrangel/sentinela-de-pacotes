@@ -213,13 +213,24 @@ type PacoteOSV struct {
 }
 
 // MapearInventario converte o Inventario em uma lista plana de PacoteOSV.
-func MapearInventario(npm []PacoteInventario, python []PacoteInventario) []PacoteOSV {
-	out := make([]PacoteOSV, 0, len(npm)+len(python))
+// O terceiro argumento (NuGet) e variadico para manter compatibilidade com
+// chamadas antigas de dois ecossistemas.
+func MapearInventario(npm []PacoteInventario, python []PacoteInventario, nuget ...[]PacoteInventario) []PacoteOSV {
+	total := len(npm) + len(python)
+	for _, lista := range nuget {
+		total += len(lista)
+	}
+	out := make([]PacoteOSV, 0, total)
 	for _, p := range npm {
 		out = append(out, PacoteOSV{Ecossistema: "npm", Nome: p.Nome, Versao: p.Versao})
 	}
 	for _, p := range python {
 		out = append(out, PacoteOSV{Ecossistema: "PyPI", Nome: p.Nome, Versao: p.Versao})
+	}
+	for _, lista := range nuget {
+		for _, p := range lista {
+			out = append(out, PacoteOSV{Ecossistema: "NuGet", Nome: p.Nome, Versao: p.Versao})
+		}
 	}
 	return out
 }

@@ -12,17 +12,28 @@ import (
 func TestMapearInventario(t *testing.T) {
 	npm := []PacoteInventario{{Nome: "lodash", Versao: "4.17.21"}}
 	python := []PacoteInventario{{Nome: "requests", Versao: "2.28.1"}}
+	nuget := []PacoteInventario{{Nome: "Newtonsoft.Json", Versao: "13.0.1"}}
 
-	out := MapearInventario(npm, python)
+	out := MapearInventario(npm, python, nuget)
 
-	if len(out) != 2 {
-		t.Fatalf("esperado 2, obteve %d", len(out))
+	if len(out) != 3 {
+		t.Fatalf("esperado 3, obteve %d", len(out))
 	}
 	if out[0].Ecossistema != "npm" || out[0].Nome != "lodash" || out[0].Versao != "4.17.21" {
 		t.Errorf("npm inesperado: %+v", out[0])
 	}
 	if out[1].Ecossistema != "PyPI" || out[1].Nome != "requests" || out[1].Versao != "2.28.1" {
 		t.Errorf("python inesperado: %+v", out[1])
+	}
+	if out[2].Ecossistema != "NuGet" || out[2].Nome != "Newtonsoft.Json" || out[2].Versao != "13.0.1" {
+		t.Errorf("nuget inesperado: %+v", out[2])
+	}
+}
+
+func TestMapearInventarioCompativelSemNuGet(t *testing.T) {
+	out := MapearInventario([]PacoteInventario{{Nome: "lodash", Versao: "4.17.21"}}, nil)
+	if len(out) != 1 || out[0].Ecossistema != "npm" {
+		t.Fatalf("mapeamento sem nuget inesperado: %+v", out)
 	}
 }
 
