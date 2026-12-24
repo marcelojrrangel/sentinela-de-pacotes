@@ -2,8 +2,10 @@ package osv
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -57,6 +59,9 @@ func TestConsultarBatchSemVulnerabilidades(t *testing.T) {
 
 func TestConsultarBatchComVulnerabilidade(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/querybatch" {
+			t.Errorf("requisicao inesperada: %s %s", r.Method, r.URL.Path)
+		}
 		var body struct {
 			Queries []struct {
 				Pacote struct {
@@ -70,28 +75,107 @@ func TestConsultarBatchComVulnerabilidade(t *testing.T) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		if len(body.Queries) != 1 {
-			t.Errorf("esperado 1 query, obteve %d", len(body.Queries))
+		if len(body.Queries) != 2 {
+			t.Errorf("esperado 2 queries, obteve %d", len(body.Queries))
+		} else {
+			q := body.Queries[0]
+			if q.Pacote.Ecossistema != "npm" || q.Pacote.Nome != "lodash" || q.Versao != "4.17.20" {
+				t.Errorf("query 0 sem nome/ecossistema/versao corretos: %+v", q)
+			}
+			q1 := body.Queries[1]
+			if q1.Pacote.Ecossistema != "PyPI" || q1.Pacote.Nome != "requests" || q1.Versao != "2.28.0" {
+				t.Errorf("query 1 sem nome/ecossistema/versao corretos: %+v", q1)
+			}
 		}
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"results":[{"vulns":[{"id":"GHSA-xxxx","sumario":"exemplo de vulnerabilidade"}]}]}`))
+		w.Write([]byte(`{"results":[{"vulns":[{"id":"GHSA-xxxx"}]},{"vulns":[]}]}`))
 	}))
 	defer srv.Close()
 
 	c := NewClient()
 	c.BaseURL = srv.URL
 
-	pacotes := []PacoteOSV{{Ecossistema: "npm", Nome: "lodash", Versao: "4.17.20"}}
+	pacotes := []PacoteOSV{
+		{Ecossistema: "npm", Nome: "lodash", Versao: "4.17.20"},
+		{Ecossistema: "PyPI", Nome: "requests", Versao: "2.28.0"},
+	}
 	vulns, err := c.ConsultarBatch(pacotes)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(vulns) != 1 || len(vulns[0]) != 1 {
-		t.Fatalf("esperado 1 vulnerabilidade, obteve %+v", vulns)
+	if len(vulns) != 2 || len(vulns[0]) != 1 {
+		t.Fatalf("esperado 2 resultados com 1 vulnerabilidade no primeiro, obteve %+v", vulns)
 	}
 	if vulns[0][0].ID != "GHSA-xxxx" {
 		t.Errorf("id inesperado: %s", vulns[0][0].ID)
+	}
+}
+
+func TestBuscarSumariosViaGetECache(t *testing.T) {
+	chamadas := map[string]int{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("metodo inesperado: %s", r.Method)
+		}
+		id := strings.TrimPrefix(r.URL.Path, "/v1/vulns/")
+		if id == r.URL.Path {
+			t.Errorf("caminho inesperado: %s", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		chamadas[id]++
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"id":%q,"summary":"resumo de %s"}`, id, id)
+	}))
+	defer srv.Close()
+
+	c := NewClient()
+	c.BaseURL = srv.URL
+
+	ids := []string{"GHSA-a", "GHSA-b", "GHSA-a", ""}
+	sumarios, err := c.BuscarSumarios(ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sumarios["GHSA-a"] != "resumo de GHSA-a" || sumarios["GHSA-b"] != "resumo de GHSA-b" {
+		t.Fatalf("sumarios inesperados: %+v", sumarios)
+	}
+	if len(sumarios) != 2 {
+		t.Errorf("esperado 2 sumarios unicos, obteve %d", len(sumarios))
+	}
+	if chamadas["GHSA-a"] != 1 || chamadas["GHSA-b"] != 1 || len(chamadas) != 2 {
+		t.Fatalf("esperado 1 GET por ID unico, obteve %+v", chamadas)
+	}
+
+	// Segunda consulta usa o cache em memoria e nao faz novas requisicoes.
+	sumarios2, err := c.BuscarSumarios([]string{"GHSA-a", "GHSA-b", "GHSA-c"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sumarios2["GHSA-c"] != "resumo de GHSA-c" {
+		t.Errorf("sumario de GHSA-c ausente: %+v", sumarios2)
+	}
+	if chamadas["GHSA-a"] != 1 || chamadas["GHSA-b"] != 1 || chamadas["GHSA-c"] != 1 {
+		t.Fatalf("cache nao reutilizado: %+v", chamadas)
+	}
+}
+
+func TestBuscarSumariosErroHTTP(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "nao encontrado", http.StatusNotFound)
+	}))
+	defer srv.Close()
+
+	c := NewClient()
+	c.BaseURL = srv.URL
+
+	sumarios, err := c.BuscarSumarios([]string{"GHSA-inexistente"})
+	if err == nil {
+		t.Fatal("esperado erro para resposta 404")
+	}
+	if sumarios["GHSA-inexistente"] != "" {
+		t.Errorf("esperado sumario vazio em erro, obteve %q", sumarios["GHSA-inexistente"])
 	}
 }

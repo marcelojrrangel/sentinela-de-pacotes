@@ -8,8 +8,9 @@ com um semáforo (verde / amarelo / vermelho) no terminal e em JSON.
 
 O **Vigia Supply Chain** lê o inventário de dependências de um projeto (`package-lock.json`,
 `requirements.txt` e extensões do VS Code instaladas), consulta a API `api.osv.dev/v1/querybatch`
-para verificar vulnerabilidades conhecidas e emite um relatório simples com classificação de
-risco por semáforo.
+(enviando nome, ecossistema e versão de cada pacote) para verificar vulnerabilidades conhecidas,
+busca o `summary` de cada ID encontrado em `GET /v1/vulns/{id}` (com cache em memória) e emite
+um relatório simples com classificação de risco por semáforo.
 
 Objetivo: detecção rápida de dependências vulneráveis antes de entregar código em produção,
 sem segredos nem chaves de API (a OSV é pública e não requer autenticação).
@@ -37,7 +38,8 @@ Camadas:
 
 - `cmd/vigia`: orquestração da linha de comando (flags, chamada sequencial das camadas).
 - `internal/inventario`: parsers de lockfiles e lista de extensões do VS Code.
-- `internal/osv`: cliente HTTP para `POST /v1/querybatch` da OSV.
+- `internal/osv`: cliente HTTP para `POST /v1/querybatch` e `GET /v1/vulns/{id}` da OSV,
+  com cache em memória dos sumários.
 - `internal/relatorio`: classificação do semáforo com base no total de vulnerabilidades e
   impressão colorida no terminal ou JSON no stdout.
 
