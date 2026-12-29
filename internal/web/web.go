@@ -117,6 +117,8 @@ func (h *Handler) Rotas() http.Handler {
 	mux.HandleFunc("POST /api/corrigir/aplicar", h.iniciarCorrecao)
 	mux.HandleFunc("GET /api/corrigir/{id}", h.consultarCorrecao)
 	mux.HandleFunc("GET /api/corrigir/{id}/html", h.exportarCorrecaoHTML)
+	mux.HandleFunc("GET /api/fs/unidades", h.listarUnidades)
+	mux.HandleFunc("GET /api/fs/listar", h.listarPastas)
 	return cabecalhosSeguranca(mux)
 }
 

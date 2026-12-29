@@ -939,6 +939,136 @@
   .btn-corrigir-projeto:hover { background: rgba(251, 146, 60, .22); border-color: rgba(251, 146, 60, .8); }
   .btn-corrigir-projeto:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
+  /* ---------- Botão procurar pasta / seletor ---------- */
+  .input-row-caminho { display: flex; gap: 10px; align-items: stretch; }
+  .input-row-caminho > input[type="text"] { flex: 1; min-width: 0; }
+  .btn-procurar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 48px;
+    padding: 0 16px;
+    border-radius: 10px;
+    border: 1px solid #2a3f5a;
+    background: rgba(20, 34, 54, .9);
+    color: #cfe3fb;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s, border-color .15s, color .15s;
+    flex: 0 0 auto;
+  }
+  .btn-procurar:hover { background: rgba(40, 62, 92, .95); border-color: rgba(56, 189, 248, .55); color: #f3f8ff; }
+  .btn-procurar:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  .corrigir-field .btn-procurar, .modal .btn-procurar { height: 42px; font-size: 11px; padding: 0 14px; }
+
+  .fs-modal {
+    width: min(980px, 100%);
+    max-height: calc(100vh - 40px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .fs-body { padding: 14px 20px 0; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .fs-unidades { display: flex; gap: 8px; flex-wrap: wrap; }
+  .fs-unidade {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 12px; border-radius: 10px; border: 1px solid #22344d; background: #0a1320;
+    color: #d7e7fb; font-family: var(--mono); font-size: 12px; cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  .fs-unidade:hover { background: #122033; border-color: rgba(56,189,248,.45); }
+  .fs-unidade.ativa { border-color: rgba(56,189,248,.75); box-shadow: 0 0 0 2px rgba(56,189,248,.12) inset; }
+  .fs-unidade-nome { font-weight: 800; color: #f3f8ff; }
+  .fs-unidade-meta { color: var(--muted); font-size: 10.5px; }
+  .fs-toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto auto auto auto; gap: 8px; align-items: center; }
+  .fs-caminho-wrap { display: flex; gap: 8px; min-width: 0; }
+  .fs-caminho-wrap input, .fs-filtro {
+    height: 38px; padding: 0 12px; border-radius: 9px; border: 1px solid #22344d; background: #050a12;
+    color: var(--text); font-family: var(--mono); font-size: 12.5px; outline: none; min-width: 0;
+  }
+  .fs-caminho-wrap input { flex: 1; }
+  .fs-caminho-wrap input:focus, .fs-filtro:focus { border-color: rgba(56,189,248,.75); box-shadow: 0 0 0 3px rgba(56,189,248,.12); }
+  .fs-filtro { width: 220px; }
+  .fs-btn {
+    height: 38px; padding: 0 12px; border-radius: 9px; border: 1px solid #2a3f5a; background: rgba(20,34,54,.9);
+    color: #cfe3fb; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .04em;
+    cursor: pointer; white-space: nowrap;
+  }
+  .fs-btn:hover { background: rgba(40,62,92,.95); border-color: rgba(56,189,248,.45); }
+  .fs-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  .fs-toggle { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-family: var(--mono); font-size: 11px; white-space: nowrap; cursor: pointer; }
+  .fs-toggle input { accent-color: #22d3ee; width: 15px; height: 15px; }
+  .fs-badge-niveis {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    padding: 7px 10px; border-radius: 999px; border: 1px solid #29405f; background: rgba(14,165,233,.08); color: #93c5fd; white-space: nowrap;
+  }
+  .fs-arvore-wrap {
+    margin: 0 20px; border: 1px solid #1d2d42; border-radius: 12px; background: #050a12;
+    min-height: 320px; max-height: 48vh; overflow: auto; padding: 8px 0;
+  }
+  .fs-arvore { list-style: none; margin: 0; padding: 0; }
+  .fs-node { margin: 0; padding: 0; }
+  .fs-row {
+    display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 10px;
+    cursor: pointer; color: #d7e7fb; font-family: var(--mono); font-size: 12.5px;
+  }
+  .fs-row:hover { background: rgba(56,189,248,.07); }
+  .fs-row.selecionada { background: rgba(14,165,233,.16); box-shadow: inset 3px 0 0 #38bdf8; }
+  .fs-row.foco { outline: 1px solid rgba(56,189,248,.35); outline-offset: -1px; }
+  .fs-chevron {
+    width: 22px; height: 22px; border: 0; background: transparent; color: #8fb0d4;
+    cursor: pointer; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; flex: 0 0 auto;
+  }
+  .fs-chevron:hover { background: rgba(56,189,248,.12); color: #e6f3ff; }
+  .fs-chevron.vazio { opacity: .25; cursor: default; }
+  .fs-icone { color: #f0c46c; font-size: 13px; width: 16px; text-align: center; flex: 0 0 auto; }
+  .fs-nome { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fs-badges { display: inline-flex; gap: 6px; margin-left: 6px; flex: 0 0 auto; }
+  .fs-badge {
+    font-size: 9px; font-weight: 700; letter-spacing: .05em; text-transform: lowercase;
+    padding: 2px 6px; border-radius: 999px; border: 1px solid #2a3f5a; color: #9fc5ee; background: rgba(20,34,54,.8);
+  }
+  .fs-badge.git { color: #fca5a5; border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.08); }
+  .fs-badge.go { color: #7dd3fc; border-color: rgba(56,189,248,.35); background: rgba(56,189,248,.08); }
+  .fs-badge.npm { color: #86efac; border-color: rgba(34,197,94,.35); background: rgba(34,197,94,.08); }
+  .fs-badge.py { color: #fde68a; border-color: rgba(245,197,66,.35); background: rgba(245,197,66,.08); }
+  .fs-badge.dotnet { color: #c4b5fd; border-color: rgba(167,139,250,.35); background: rgba(167,139,250,.08); }
+  .fs-spinner {
+    width: 14px; height: 14px; border: 2px solid rgba(56,189,248,.2); border-top-color: #38bdf8;
+    border-radius: 50%; animation: fs-spin .8s linear infinite; margin-left: 6px; flex: 0 0 auto;
+  }
+  @keyframes fs-spin { to { transform: rotate(360deg); } }
+  .fs-vazio, .fs-erro { padding: 18px 16px; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  .fs-erro { color: #fecaca; }
+  .fs-filhos { list-style: none; margin: 0; padding: 0; }
+  .fs-footer {
+    display: flex; gap: 12px; align-items: center; justify-content: space-between;
+    padding: 14px 20px 18px; border-top: 1px solid var(--line); margin-top: 12px;
+  }
+  .fs-selecionado { min-width: 0; flex: 1; }
+  .fs-selecionado-label { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .fs-selecionado-caminho {
+    display: block; font-family: var(--mono); font-size: 12.5px; color: #e6f3ff;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .fs-footer-acoes { display: flex; gap: 10px; flex: 0 0 auto; }
+  @media (max-width: 900px) {
+    .fs-toolbar { grid-template-columns: 1fr 1fr; }
+    .fs-caminho-wrap { grid-column: 1 / -1; }
+    .fs-filtro { width: 100%; }
+  }
+  @media (max-width: 720px) {
+    .fs-footer { flex-direction: column; align-items: stretch; }
+    .fs-footer-acoes { justify-content: flex-end; }
+  }
+
   /* ---------- Modal de correção ---------- */
   .modal-backdrop {
     position: fixed;
@@ -1058,6 +1188,7 @@
       </label>
       <div class="input-row">
         <input id="caminho" name="caminho" type="text" title="Informe a pasta raiz para descobrir e analisar projetos" placeholder="Ex.: D:\projetos ou /home/usuario/projetos" spellcheck="false" autocapitalize="off" autofocus>
+        <button id="btn-procurar-caminho" class="btn-procurar" type="button" title="Abrir seletor de pastas" aria-label="Procurar pasta para varredura" aria-haspopup="dialog">Procurar pasta</button>
         <div class="btn-with-help">
           <button id="btn-escanear" type="submit" title="Descobre projetos na pasta e consulta vulnerabilidades na OSV">
             <span class="btn-spinner" aria-hidden="true"></span>
@@ -1153,7 +1284,10 @@
           <label for="corrigir-projeto">Projeto (ou raiz)
             <small class="field-help">Caminho da pasta do projeto ou da raiz quando usar o modo recursivo.</small>
           </label>
-          <input id="corrigir-projeto" type="text" title="Caminho da pasta do projeto ou raiz para corrigir" placeholder="Ex.: D:\projetos\meu-projeto" spellcheck="false" autocapitalize="off">
+          <div class="input-row-caminho">
+            <input id="corrigir-projeto" type="text" title="Caminho da pasta do projeto ou raiz para corrigir" placeholder="Ex.: D:\projetos\meu-projeto" spellcheck="false" autocapitalize="off">
+            <button id="btn-procurar-corrigir" class="btn-procurar" type="button" title="Abrir seletor de pastas" aria-label="Procurar pasta para correção" aria-haspopup="dialog">Procurar pasta</button>
+          </div>
         </div>
       </div>
       <div class="corrigir-checks">
@@ -1259,7 +1393,10 @@
             <label for="modal-corrigir-projeto">Projeto (ou raiz)
               <small class="field-help">Caminho da pasta do projeto ou da raiz quando usar o modo recursivo.</small>
             </label>
-            <input id="modal-corrigir-projeto" type="text" title="Caminho da pasta do projeto ou raiz para corrigir" placeholder="Ex.: D:\projetos\meu-projeto" spellcheck="false" autocapitalize="off">
+            <div class="input-row-caminho">
+              <input id="modal-corrigir-projeto" type="text" title="Caminho da pasta do projeto ou raiz para corrigir" placeholder="Ex.: D:\projetos\meu-projeto" spellcheck="false" autocapitalize="off">
+              <button id="btn-procurar-modal-corrigir" class="btn-procurar" type="button" title="Abrir seletor de pastas" aria-label="Procurar pasta para correção" aria-haspopup="dialog">Procurar pasta</button>
+            </div>
           </div>
         </div>
         <div class="corrigir-checks">
@@ -1330,6 +1467,52 @@
             </table>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="modal-seletor" class="modal-backdrop" hidden aria-hidden="true">
+  <div class="modal fs-modal" role="dialog" aria-modal="true" aria-labelledby="modal-seletor-titulo">
+    <div class="modal-header">
+      <div>
+        <h2 id="modal-seletor-titulo">Selecionar pasta</h2>
+        <p class="table-sub">Navegue pelas unidades e escolha uma pasta. A listagem &eacute; sob demanda (lazy) e r&aacute;pida.</p>
+      </div>
+      <button id="modal-seletor-fechar" class="modal-fechar" type="button" aria-label="Fechar seletor de pastas" title="Fechar">&times;</button>
+    </div>
+
+    <div class="fs-body">
+      <div id="fs-unidades" class="fs-unidades" aria-label="Unidades dispon&iacute;veis"></div>
+
+      <div class="fs-toolbar">
+        <div class="fs-caminho-wrap">
+          <input id="fs-caminho-manual" type="text" spellcheck="false" autocapitalize="off" placeholder="C:\caminho\da\pasta" title="Digite um caminho absoluto e pressione Ir">
+          <button id="fs-ir" class="fs-btn" type="button" title="Ir para o caminho digitado">Ir</button>
+        </div>
+        <input id="fs-filtro" class="fs-filtro" type="text" spellcheck="false" autocapitalize="off" placeholder="Filtrar pastas carregadas" title="Filtra pelas pastas j&aacute; carregadas na &aacute;rvore">
+        <label class="fs-toggle" title="Mostrar pastas ocultas (nomes iniciados com . e pastas de sistema)">
+          <input id="fs-ocultas" type="checkbox">
+          <span>Mostrar ocultas</span>
+        </label>
+        <button id="fs-atualizar" class="fs-btn" type="button" title="Limpa o cache local e recarrega as unidades">Atualizar</button>
+        <span id="fs-niveis" class="fs-badge-niveis">0 n&iacute;veis carregados</span>
+      </div>
+    </div>
+
+    <div class="fs-arvore-wrap">
+      <div id="fs-status" class="fs-vazio">Carregando unidades...</div>
+      <ul id="fs-arvore" class="fs-arvore" role="tree" aria-label="Árvore de pastas"></ul>
+    </div>
+
+    <div class="fs-footer">
+      <div class="fs-selecionado">
+        <span class="fs-selecionado-label">Pasta selecionada</span>
+        <span id="fs-selecionado" class="fs-selecionado-caminho">Nenhuma pasta selecionada</span>
+      </div>
+      <div class="fs-footer-acoes">
+        <button id="fs-cancelar" class="btn-acao" type="button" title="Cancelar e fechar">Cancelar</button>
+        <button id="fs-confirmar" class="btn-acao primario" type="button" title="Usar a pasta selecionada">Selecionar pasta</button>
       </div>
     </div>
   </div>
@@ -2239,10 +2422,457 @@
   modalCorrecao.addEventListener("click", function (ev) {
     if (ev.target === modalCorrecao) fecharModalCorrecao();
   });
-  document.addEventListener("keydown", function (ev) {
-    if (ev.key === "Escape" && !modalCorrecao.hidden) {
+
+  // ---------- Seletor de pastas ----------
+  var modalSeletor = document.getElementById("modal-seletor");
+  var modalSeletorFechar = document.getElementById("modal-seletor-fechar");
+  var fsUnidadesEl = document.getElementById("fs-unidades");
+  var fsArvore = document.getElementById("fs-arvore");
+  var fsStatus = document.getElementById("fs-status");
+  var fsSelecionadoEl = document.getElementById("fs-selecionado");
+  var fsCaminhoManual = document.getElementById("fs-caminho-manual");
+  var fsFiltro = document.getElementById("fs-filtro");
+  var fsOcultas = document.getElementById("fs-ocultas");
+  var fsAtualizar = document.getElementById("fs-atualizar");
+  var fsIr = document.getElementById("fs-ir");
+  var fsCancelar = document.getElementById("fs-cancelar");
+  var fsConfirmar = document.getElementById("fs-confirmar");
+  var fsNiveis = document.getElementById("fs-niveis");
+
+  var fsAlvoInput = null;
+  var fsSelecionado = "";
+  var fsCache = new Map(); // chave: caminho + "::" + ocultas -> resposta
+  var fsNiveisCarregados = new Set();
+  var fsUltimoFoco = null;
+
+  function fsChave(caminho, ocultas) {
+    return caminho + "::" + (ocultas ? "1" : "0");
+  }
+
+  function fsAtualizarBadgeNiveis() {
+    var n = fsNiveisCarregados.size;
+    fsNiveis.textContent = n + (n === 1 ? " nível carregado" : " níveis carregados");
+  }
+
+  function fsDefinirSelecionado(caminho) {
+    fsSelecionado = caminho || "";
+    fsSelecionadoEl.textContent = fsSelecionado || "Nenhuma pasta selecionada";
+    fsSelecionadoEl.title = fsSelecionado;
+    var selecionadas = fsArvore.querySelectorAll(".fs-row.selecionada");
+    for (var i = 0; i < selecionadas.length; i++) selecionadas[i].classList.remove("selecionada");
+    if (fsSelecionado) {
+      var row = fsArvore.querySelector('[data-caminho="' + CSS.escape(fsSelecionado) + '"]');
+      if (row) row.classList.add("selecionada");
+    }
+  }
+
+  function fsLimparArvore() {
+    while (fsArvore.firstChild) fsArvore.removeChild(fsArvore.firstChild);
+  }
+
+  function fsMostrarStatus(msg, classe) {
+    fsStatus.textContent = msg;
+    fsStatus.className = classe || "fs-vazio";
+    fsStatus.hidden = false;
+  }
+
+  function fsEsconderStatus() {
+    fsStatus.hidden = true;
+  }
+
+  function fsIconePasta() {
+    var span = el("span", "fs-icone", "\uD83D\uDCC1");
+    span.setAttribute("aria-hidden", "true");
+    return span;
+  }
+
+  function fsCriarNo(pasta, nivel) {
+    var li = document.createElement("li");
+    li.className = "fs-node";
+    li.setAttribute("role", "none");
+
+    var row = document.createElement("div");
+    row.className = "fs-row";
+    row.setAttribute("role", "treeitem");
+    row.setAttribute("aria-level", String(nivel));
+    row.setAttribute("aria-expanded", "false");
+    row.setAttribute("tabindex", "-1");
+    row.dataset.caminho = pasta.caminho;
+    row.dataset.nome = pasta.nome;
+    row.dataset.nivel = String(nivel);
+    row.style.paddingLeft = (10 + (nivel - 1) * 18) + "px";
+
+    var chevron = document.createElement("button");
+    chevron.type = "button";
+    chevron.className = "fs-chevron";
+    chevron.innerHTML = "&#9654;";
+    chevron.title = "Expandir pasta";
+    chevron.setAttribute("aria-label", "Expandir " + pasta.nome);
+    if (!pasta.temFilhos) {
+      chevron.classList.add("vazio");
+      chevron.title = "Sem subpastas conhecidas";
+      chevron.tabIndex = -1;
+    }
+    row.appendChild(chevron);
+
+    row.appendChild(fsIconePasta());
+
+    var nome = el("span", "fs-nome", pasta.nome);
+    nome.title = pasta.caminho;
+    row.appendChild(nome);
+
+    if (pasta.badges && pasta.badges.length) {
+      var badges = el("span", "fs-badges");
+      for (var i = 0; i < pasta.badges.length; i++) {
+        var b = pasta.badges[i];
+        var label = b;
+        if (b === "go") label = "go.mod";
+        if (b === "npm") label = "package.json";
+        if (b === "py") label = "requirements";
+        if (b === "dotnet") label = ".csproj";
+        if (b === "git") label = "git";
+        badges.appendChild(el("span", "fs-badge " + b, label));
+      }
+      row.appendChild(badges);
+    }
+
+    row.addEventListener("click", function (ev) {
+      if (ev.target === chevron) return;
+      fsDefinirSelecionado(pasta.caminho);
+    });
+    row.addEventListener("dblclick", function (ev) {
       ev.preventDefault();
-      fecharModalCorrecao();
+      fsDefinirSelecionado(pasta.caminho);
+      fsToggleNo(li, row, chevron);
+    });
+    row.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        fsDefinirSelecionado(pasta.caminho);
+        fsToggleNo(li, row, chevron);
+      } else if (ev.key === "ArrowRight") {
+        ev.preventDefault();
+        if (row.getAttribute("aria-expanded") !== "true") fsToggleNo(li, row, chevron, true);
+      } else if (ev.key === "ArrowLeft") {
+        ev.preventDefault();
+        if (row.getAttribute("aria-expanded") === "true") fsToggleNo(li, row, chevron, false);
+      }
+    });
+
+    chevron.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      fsDefinirSelecionado(pasta.caminho);
+      fsToggleNo(li, row, chevron);
+    });
+
+    li.appendChild(row);
+
+    var filhos = document.createElement("ul");
+    filhos.className = "fs-filhos";
+    filhos.setAttribute("role", "group");
+    filhos.hidden = true;
+    li.appendChild(filhos);
+    return li;
+  }
+
+  function fsRenderFilhos(container, pastas, nivel) {
+    while (container.firstChild) container.removeChild(container.firstChild);
+    if (!pastas || pastas.length === 0) {
+      var vazioLi = document.createElement("li");
+      vazioLi.className = "fs-vazio";
+      vazioLi.textContent = "Nenhuma subpasta encontrada.";
+      vazioLi.style.paddingLeft = (10 + (nivel - 1) * 18 + 28) + "px";
+      container.appendChild(vazioLi);
+      return;
+    }
+    for (var i = 0; i < pastas.length; i++) {
+      container.appendChild(fsCriarNo(pastas[i], nivel));
+    }
+    fsAplicarFiltro();
+  }
+
+  async function fsCarregarFilhos(caminho, container, nivel) {
+    var ocultas = !!fsOcultas.checked;
+    var chave = fsChave(caminho, ocultas);
+    if (fsCache.has(chave)) {
+      var cached = fsCache.get(chave);
+      fsRenderFilhos(container, cached.pastas || [], nivel);
+      return;
+    }
+
+    var loading = document.createElement("li");
+    loading.className = "fs-vazio";
+    loading.style.paddingLeft = (10 + (nivel - 1) * 18 + 28) + "px";
+    loading.innerHTML = '<span style="display:inline-flex;align-items:center;gap:10px;"><span class="fs-spinner" aria-hidden="true"></span>Carregando...</span>';
+    container.appendChild(loading);
+
+    try {
+      var resp = await fetch("/api/fs/listar?caminho=" + encodeURIComponent(caminho) + "&ocultas=" + (ocultas ? "1" : "0"), {
+        headers: { "Accept": "application/json" }
+      });
+      var dados = await resp.json().catch(function () { return {}; });
+      if (!resp.ok) {
+        throw new Error(dados.erro || ("Erro HTTP " + resp.status));
+      }
+      fsCache.set(chave, dados);
+      fsNiveisCarregados.add(chave);
+      fsAtualizarBadgeNiveis();
+      fsRenderFilhos(container, dados.pastas || [], nivel);
+    } catch (err) {
+      while (container.firstChild) container.removeChild(container.firstChild);
+      var erroLi = document.createElement("li");
+      erroLi.className = "fs-erro";
+      erroLi.style.paddingLeft = (10 + (nivel - 1) * 18 + 28) + "px";
+      erroLi.textContent = "Erro ao listar: " + (err && err.message ? err.message : String(err));
+      container.appendChild(erroLi);
+    }
+  }
+
+  function fsToggleNo(li, row, chevron, forcar) {
+    if (chevron.classList.contains("vazio")) return;
+    var filhos = li.querySelector(":scope > .fs-filhos");
+    if (!filhos) return;
+    var expandido = row.getAttribute("aria-expanded") === "true";
+    var abrir = typeof forcar === "boolean" ? forcar : !expandido;
+    if (abrir === expandido) return;
+
+    if (abrir) {
+      row.setAttribute("aria-expanded", "true");
+      chevron.innerHTML = "&#9660;";
+      chevron.title = "Recolher pasta";
+      filhos.hidden = false;
+      if (!filhos.dataset.carregado) {
+        filhos.dataset.carregado = "1";
+        fsCarregarFilhos(row.dataset.caminho, filhos, parseInt(row.dataset.nivel || "1", 10) + 1);
+      }
+    } else {
+      row.setAttribute("aria-expanded", "false");
+      chevron.innerHTML = "&#9654;";
+      chevron.title = "Expandir pasta";
+      filhos.hidden = true;
+    }
+  }
+
+  function fsAplicarFiltro() {
+    var termo = (fsFiltro.value || "").trim().toLowerCase();
+    var rows = fsArvore.querySelectorAll(".fs-row");
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var nome = (row.dataset.nome || "").toLowerCase();
+      var caminho = (row.dataset.caminho || "").toLowerCase();
+      var match = !termo || nome.indexOf(termo) !== -1 || caminho.indexOf(termo) !== -1;
+      row.style.display = match ? "" : "none";
+    }
+  }
+
+  async function fsCarregarUnidades() {
+    fsLimparArvore();
+    fsMostrarStatus("Carregando unidades...", "fs-vazio");
+    while (fsUnidadesEl.firstChild) fsUnidadesEl.removeChild(fsUnidadesEl.firstChild);
+
+    try {
+      var resp = await fetch("/api/fs/unidades", { headers: { "Accept": "application/json" } });
+      var dados = await resp.json().catch(function () { return {}; });
+      if (!resp.ok) throw new Error(dados.erro || ("Erro HTTP " + resp.status));
+      var unidades = dados.unidades || [];
+      if (unidades.length === 0) {
+        fsMostrarStatus("Nenhuma unidade encontrada.", "fs-vazio");
+        return;
+      }
+      fsEsconderStatus();
+
+      for (var i = 0; i < unidades.length; i++) {
+        (function (u) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "fs-unidade";
+          btn.title = u.caminho;
+          var nome = el("span", "fs-unidade-nome", u.nome || u.caminho);
+          btn.appendChild(nome);
+          var meta = [];
+          if (u.rotulo) meta.push(u.rotulo);
+          if (u.livresBytes) meta.push(fsFormatarBytes(u.livresBytes) + " livres");
+          if (meta.length) btn.appendChild(el("span", "fs-unidade-meta", meta.join(" · ")));
+          btn.addEventListener("click", function () {
+            fsFocarUnidade(u.caminho);
+          });
+          fsUnidadesEl.appendChild(btn);
+
+          // Nó raiz fechado na árvore
+          var li = fsCriarNo({
+            nome: u.nome || u.caminho,
+            caminho: u.caminho,
+            oculta: false,
+            temFilhos: true,
+            badges: []
+          }, 1);
+          fsArvore.appendChild(li);
+        })(unidades[i]);
+      }
+    } catch (err) {
+      fsMostrarStatus("Erro ao carregar unidades: " + (err && err.message ? err.message : String(err)), "fs-erro");
+    }
+  }
+
+  function fsFormatarBytes(bytes) {
+    var n = Number(bytes);
+    if (!n || n < 0) return "";
+    var u = ["B", "KB", "MB", "GB", "TB"];
+    var i = 0;
+    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return (i === 0 ? String(n) : n.toFixed(n >= 100 ? 0 : 1)) + " " + u[i];
+  }
+
+  function fsFocarUnidade(caminho) {
+    fsDefinirSelecionado(caminho);
+    var row = fsArvore.querySelector('[data-caminho="' + CSS.escape(caminho) + '"]');
+    if (row) {
+      row.scrollIntoView({ block: "nearest" });
+      row.classList.add("foco");
+      setTimeout(function () { row.classList.remove("foco"); }, 700);
+      // expande ao clicar no atalho
+      var li = row.closest(".fs-node");
+      var chevron = row.querySelector(".fs-chevron");
+      if (li && chevron && row.getAttribute("aria-expanded") !== "true") {
+        fsToggleNo(li, row, chevron, true);
+      }
+    }
+    var chips = fsUnidadesEl.querySelectorAll(".fs-unidade");
+    for (var i = 0; i < chips.length; i++) {
+      chips[i].classList.toggle("ativa", chips[i].title === caminho);
+    }
+  }
+
+  function fsAbrirPara(inputEl) {
+    fsAlvoInput = inputEl;
+    fsUltimoFoco = document.activeElement;
+    fsFiltro.value = "";
+    fsDefinirSelecionado((inputEl && inputEl.value) || "");
+    modalSeletor.hidden = false;
+    modalSeletor.classList.add("aberto");
+    modalSeletor.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+    // Sempre carrega unidades ao abrir (rápido) e mantém cache de pastas.
+    fsCarregarUnidades().then(function () {
+      // Se já havia caminho selecionado, tenta focar
+      if (fsSelecionado) {
+        fsCaminhoManual.value = fsSelecionado;
+        fsDestacarSeVisivel(fsSelecionado);
+      }
+      fsCaminhoManual.focus();
+    });
+  }
+
+  function fsFechar() {
+    modalSeletor.classList.remove("aberto");
+    modalSeletor.hidden = true;
+    modalSeletor.setAttribute("aria-hidden", "true");
+    // só libera scroll se a outra modal também estiver fechada
+    if (modalCorrecao.hidden) document.body.style.overflow = "";
+    if (fsUltimoFoco && typeof fsUltimoFoco.focus === "function") {
+      fsUltimoFoco.focus();
+    }
+  }
+
+  function fsConfirmarSelecao() {
+    if (!fsAlvoInput) { fsFechar(); return; }
+    var caminho = fsSelecionado || (fsCaminhoManual.value || "").trim();
+    if (!caminho) { fsCaminhoManual.focus(); return; }
+    fsAlvoInput.value = caminho;
+    fsAlvoInput.dispatchEvent(new Event("input", { bubbles: true }));
+    fsAlvoInput.dispatchEvent(new Event("change", { bubbles: true }));
+    fsFechar();
+    fsAlvoInput.focus();
+  }
+
+  function fsDestacarSeVisivel(caminho) {
+    var row = fsArvore.querySelector('[data-caminho="' + CSS.escape(caminho) + '"]');
+    if (row) {
+      fsDefinirSelecionado(caminho);
+      row.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  async function fsIrParaCaminho() {
+    var caminho = (fsCaminhoManual.value || "").trim();
+    if (!caminho) return;
+    // Normaliza visualmente (o backend também limpa).
+    fsDefinirSelecionado(caminho);
+    // Tenta carregar esse caminho diretamente na árvore: se for unidade, foca; senão abre como raiz temporária.
+    var row = fsArvore.querySelector('[data-caminho="' + CSS.escape(caminho) + '"]');
+    if (row) {
+      fsFocarUnidade(caminho);
+      return;
+    }
+    // Caminho arbitrário: mostra como nó raiz temporário no topo e expande.
+    var existente = fsArvore.querySelector('[data-caminho="' + CSS.escape(caminho) + '"]');
+    if (!existente) {
+      var li = fsCriarNo({ nome: caminho, caminho: caminho, oculta: false, temFilhos: true, badges: [] }, 1);
+      fsArvore.insertBefore(li, fsArvore.firstChild);
+      existente = li.querySelector('.fs-row');
+    }
+    if (existente) {
+      var li2 = existente.closest('.fs-node');
+      var chevron2 = existente.querySelector('.fs-chevron');
+      fsDefinirSelecionado(caminho);
+      existente.scrollIntoView({ block: "nearest" });
+      if (li2 && chevron2 && existente.getAttribute('aria-expanded') !== 'true') {
+        fsToggleNo(li2, existente, chevron2, true);
+      }
+    }
+  }
+
+  // Botões que abrem o seletor
+  var btnProcurarCaminho = document.getElementById("btn-procurar-caminho");
+  var btnProcurarCorrigir = document.getElementById("btn-procurar-corrigir");
+  var btnProcurarModalCorrigir = document.getElementById("btn-procurar-modal-corrigir");
+  var inputCorrigirProjeto = document.getElementById("corrigir-projeto");
+  var inputModalCorrigirProjeto = document.getElementById("modal-corrigir-projeto");
+
+  if (btnProcurarCaminho) btnProcurarCaminho.addEventListener("click", function () { fsAbrirPara(input); });
+  if (btnProcurarCorrigir) btnProcurarCorrigir.addEventListener("click", function () { fsAbrirPara(inputCorrigirProjeto); });
+  if (btnProcurarModalCorrigir) btnProcurarModalCorrigir.addEventListener("click", function () { fsAbrirPara(inputModalCorrigirProjeto); });
+
+  modalSeletorFechar.addEventListener("click", fsFechar);
+  fsCancelar.addEventListener("click", fsFechar);
+  fsConfirmar.addEventListener("click", fsConfirmarSelecao);
+  modalSeletor.addEventListener("click", function (ev) {
+    if (ev.target === modalSeletor) fsFechar();
+  });
+  fsIr.addEventListener("click", fsIrParaCaminho);
+  fsCaminhoManual.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") { ev.preventDefault(); fsIrParaCaminho(); }
+  });
+  fsFiltro.addEventListener("input", fsAplicarFiltro);
+  fsOcultas.addEventListener("change", function () {
+    // troca de ocultas invalida visual atual (cache é por chave com ocultas), recarrega nós abertos
+    fsCache.clear();
+    fsNiveisCarregados.clear();
+    fsAtualizarBadgeNiveis();
+    fsCarregarUnidades().then(function () {
+      if (fsSelecionado) fsCaminhoManual.value = fsSelecionado;
+    });
+  });
+  fsAtualizar.addEventListener("click", function () {
+    fsCache.clear();
+    fsNiveisCarregados.clear();
+    fsAtualizarBadgeNiveis();
+    fsCarregarUnidades().then(function () {
+      if (fsSelecionado) fsCaminhoManual.value = fsSelecionado;
+    });
+  });
+
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") {
+      if (!modalSeletor.hidden) {
+        ev.preventDefault();
+        fsFechar();
+        return;
+      }
+      if (!modalCorrecao.hidden) {
+        ev.preventDefault();
+        fecharModalCorrecao();
+      }
     }
   });
 
