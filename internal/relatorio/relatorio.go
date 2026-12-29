@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -71,6 +72,39 @@ func ComandoAtualizacao(ecossistema, pacote, versao string) string {
 		return fmt.Sprintf("dotnet add package %s --version %s", pacote, versao)
 	default:
 		return ""
+	}
+}
+
+// binarioNPM resolve o executavel do npm para o SO informado: no Windows
+// o shim executavel e npm.cmd (npm.ps1 so roda em shell PowerShell e nao
+// pode ser lancado diretamente por exec.Command); fora dele, npm.
+func binarioNPM(goos string) string {
+	if goos == "windows" {
+		return "npm.cmd"
+	}
+	return "npm"
+}
+
+// ComandoTipado e a forma executavel (sem shell) do comando exibido por
+// ComandoAtualizacao: retorna binario e argumentos para exec.Command,
+// espelhando os mesmos pacotes/versoes da string de exibicao, que segue
+// intacta para relatorios. ok=false quando nao ha comando para o
+// ecossistema/pacote/versao informados.
+func ComandoTipado(ecossistema, pacote, versao string) (bin string, args []string, ok bool) {
+	pacote = strings.TrimSpace(pacote)
+	versao = strings.TrimSpace(versao)
+	if pacote == "" || versao == "" {
+		return "", nil, false
+	}
+	switch strings.ToLower(strings.TrimSpace(ecossistema)) {
+	case "npm":
+		return binarioNPM(runtime.GOOS), []string{"install", pacote + "@" + versao}, true
+	case "pypi", "pip", "python":
+		return "pip", []string{"install", pacote + "==" + versao}, true
+	case "nuget", "dotnet":
+		return "dotnet", []string{"add", "package", pacote, "--version", versao}, true
+	default:
+		return "", nil, false
 	}
 }
 

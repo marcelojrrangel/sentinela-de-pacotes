@@ -31,7 +31,15 @@ type Pacote struct {
 	Resolvido string `json:"resolvido,omitempty"`
 }
 
+// listarExtensoesVSCodeFunc e o listador de extensoes usado por
+// LerComExtensoesVSCode. Fica atras de var para testes do pacote poderem
+// substitui-lo sem depender do binario `code` no PATH.
+var listarExtensoesVSCodeFunc = listarExtensoesVSCode
+
 // Ler varre o diretorio do projeto e monta o inventario de dependencias.
+// Ler nao executa `code --list-extensions`: extensoes do VS Code sao
+// opcionais e caras (processo externo por projeto), por isso ficam fora
+// do caminho quente. Quem quiser a lista usa LerComExtensoesVSCode.
 func Ler(projeto string) (*Inventario, error) {
 	inv := &Inventario{Projeto: projeto}
 
@@ -53,13 +61,22 @@ func Ler(projeto string) (*Inventario, error) {
 	}
 	inv.NuGet = nuget
 
-	extensoes, err := listarExtensoesVSCode()
+	return inv, nil
+}
+
+// LerComExtensoesVSCode e Ler acrescido da lista de extensoes do VS Code,
+// obtida sob demanda via listarExtensoesVSCodeFunc. Falha ao listar nao
+// bloqueia o inventario (VSCodeExtensoes fica nil), como no Ler antigo.
+func LerComExtensoesVSCode(projeto string) (*Inventario, error) {
+	inv, err := Ler(projeto)
 	if err != nil {
-		// Falha na lista de extensoes nao bloqueia o inventario.
-		extensoes = nil
+		return nil, err
+	}
+	extensoes, err := listarExtensoesVSCodeFunc()
+	if err != nil {
+		return inv, nil
 	}
 	inv.VSCodeExtensoes = extensoes
-
 	return inv, nil
 }
 

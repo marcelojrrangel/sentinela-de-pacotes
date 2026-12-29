@@ -2,6 +2,9 @@ package relatorio
 
 import (
 	"encoding/json"
+	"reflect"
+	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -105,6 +108,70 @@ func TestComandoAtualizacaoPorEcossistema(t *testing.T) {
 	for _, c := range casos {
 		if got := ComandoAtualizacao(c.eco, c.pacote, c.versao); got != c.esperado {
 			t.Errorf("ComandoAtualizacao(%q, %q, %q) = %q, esperado %q", c.eco, c.pacote, c.versao, got, c.esperado)
+		}
+	}
+}
+
+func TestComandoTipadoPorEcossistema(t *testing.T) {
+	binNPM := "npm"
+	if runtime.GOOS == "windows" {
+		binNPM = "npm.cmd"
+	}
+	casos := []struct {
+		eco, pacote, versao string
+		bin                 string
+		args                []string
+		ok                  bool
+	}{
+		{"npm", "lodash", "4.17.21", binNPM, []string{"install", "lodash@4.17.21"}, true},
+		{"PyPI", "requests", "2.31.0", "pip", []string{"install", "requests==2.31.0"}, true},
+		{"pip", "requests", "2.31.0", "pip", []string{"install", "requests==2.31.0"}, true},
+		{"NuGet", "Newtonsoft.Json", "13.0.3", "dotnet", []string{"add", "package", "Newtonsoft.Json", "--version", "13.0.3"}, true},
+		{"dotnet", "Newtonsoft.Json", "13.0.3", "dotnet", []string{"add", "package", "Newtonsoft.Json", "--version", "13.0.3"}, true},
+		{"npm", "lodash", "", "", nil, false},
+		{"npm", "", "1.0.0", "", nil, false},
+		{"desconhecido", "pkg", "1.0.0", "", nil, false},
+	}
+	for _, c := range casos {
+		bin, args, ok := ComandoTipado(c.eco, c.pacote, c.versao)
+		if ok != c.ok || bin != c.bin || !reflect.DeepEqual(args, c.args) {
+			t.Errorf("ComandoTipado(%q, %q, %q) = (%q, %v, %v), esperado (%q, %v, %v)",
+				c.eco, c.pacote, c.versao, bin, args, ok, c.bin, c.args, c.ok)
+		}
+	}
+}
+
+func TestBinarioNPMPorSO(t *testing.T) {
+	if got := binarioNPM("windows"); got != "npm.cmd" {
+		t.Errorf("binarioNPM(windows) = %q, esperado npm.cmd", got)
+	}
+	for _, goos := range []string{"linux", "darwin", ""} {
+		if got := binarioNPM(goos); got != "npm" {
+			t.Errorf("binarioNPM(%q) = %q, esperado npm", goos, got)
+		}
+	}
+}
+
+func TestComandoTipadoEspelhaStringDeExibicao(t *testing.T) {
+	// ComandoTipado npm usa npm.cmd no Windows, mas os argumentos sao os
+	// mesmos da string de exibicao; nos demais, bin+args reconstrói a string.
+	casos := []struct{ eco, pacote, versao string }{
+		{"npm", "lodash", "4.17.21"},
+		{"pypi", "requests", "2.31.0"},
+		{"nuget", "Newtonsoft.Json", "13.0.3"},
+	}
+	for _, c := range casos {
+		bin, args, ok := ComandoTipado(c.eco, c.pacote, c.versao)
+		if !ok {
+			t.Fatalf("ComandoTipado(%q, ...) sem ok", c.eco)
+		}
+		exibicao := ComandoAtualizacao(c.eco, c.pacote, c.versao)
+		reconstruido := strings.Join(append([]string{bin}, args...), " ")
+		if c.eco == "npm" {
+			reconstruido = "npm " + strings.Join(args, " ")
+		}
+		if reconstruido != exibicao {
+			t.Errorf("tipado de %q = %q, exibicao = %q", c.eco, reconstruido, exibicao)
 		}
 	}
 }
