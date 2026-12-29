@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -690,3 +691,187 @@ func TestNovoServidorRestritoAoLoopback(t *testing.T) {
 		t.Errorf("pagina deveria exibir o endereco local %s", EnderecoPadrao)
 	}
 }
+
+func bodyJSON(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+func aguardarCorrecao(t *testing.T, h http.Handler, id string) estadoCorrigir {
+	t.Helper()
+	prazo := time.Now().Add(5 * time.Second)
+	for {
+		rec := requisitar(h, http.MethodGet, "/api/corrigir/"+id, "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /api/corrigir/%s status = %d; corpo = %s", id, rec.Code, rec.Body.String())
+		}
+		var estado estadoCorrigir
+		if err := json.Unmarshal(rec.Body.Bytes(), &estado); err != nil {
+			t.Fatalf("JSON de estado invalido: %v; corpo = %s", err, rec.Body.String())
+		}
+		if estado.Status == statusConcluido || estado.Status == statusErro {
+			return estado
+		}
+		if time.Now().After(prazo) {
+			t.Fatalf("correcao %s nao terminou a tempo: %+v", id, estado)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestCorrigirPlanoDryRun(t *testing.T) {
+	srvOSV, _ := servidorOSVSimulado(t)
+	cliente := osv.NewClient()
+	cliente.BaseURL = srvOSV.URL
+	cliente.HTTP = srvOSV.Client()
+	h := NovoHandler(cliente).Rotas()
+
+	dir := criarProjetoNPM(t, map[string]string{
+		"lodash":   "4.17.20",
+		"left-pad": "1.3.0",
+	})
+
+	rec := requisitar(h, http.MethodPost, "/api/corrigir/plano", bodyJSON(map[string]any{
+		"projeto":       dir,
+		"recursivo":     false,
+		"incluir_major": false,
+	}))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, esperado 200; corpo = %s", rec.Code, rec.Body.String())
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/json; charset=utf-8" {
+		t.Errorf("Content-Type = %q", ct)
+	}
+
+	var resp respostaPlano
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("JSON invalido: %v; corpo = %s", err, rec.Body.String())
+	}
+	if len(resp.Projetos) != 1 {
+		t.Fatalf("esperado 1 projeto, obteve %d: %+v", len(resp.Projetos), resp)
+	}
+	p := resp.Projetos[0]
+	if p.Erro != "" {
+		t.Fatalf("erro inesperado no projeto: %s", p.Erro)
+	}
+	if len(p.Plano) != 1 {
+		t.Fatalf("esperado 1 acao no plano, obteve %d: %+v", len(p.Plano), p.Plano)
+	}
+	a := p.Plano[0]
+	if a.Nome != "lodash" || a.De != "4.17.20" || a.Para != "4.17.21" {
+		t.Errorf("acao inesperada: %+v", a)
+	}
+	if a.Decisao != "aplicavel" {
+		t.Errorf("decisao = %q, esperado aplicavel", a.Decisao)
+	}
+	if a.Bin != "npm" && a.Bin != "npm.cmd" {
+		t.Errorf("bin = %q, esperado npm/npm.cmd", a.Bin)
+	}
+}
+
+func TestCorrigirAplicarJobEHTML(t *testing.T) {
+	srvOSV, _ := servidorOSVSimulado(t)
+	cliente := osv.NewClient()
+	cliente.BaseURL = srvOSV.URL
+	cliente.HTTP = srvOSV.Client()
+	h := NovoHandler(cliente)
+
+	// Fake executor: nao executa nada real, nao muta repo.
+	var chamadas []string
+	h.execCorrigir = func(ctx context.Context, dir, bin string, args ...string) (string, string, error) {
+		_ = ctx
+		chamadas = append(chamadas, bin+" "+strings.Join(args, " "))
+		if bin == "git" && len(args) > 0 && args[0] == "rev-parse" {
+			return dir + "\n", "", nil
+		}
+		if bin == "git" && len(args) > 0 && args[0] == "status" {
+			return "", "", nil
+		}
+		return "ok", "", nil
+	}
+
+	rotas := h.Rotas()
+	dir := criarProjetoNPM(t, map[string]string{
+		"lodash":   "4.17.20",
+		"left-pad": "1.3.0",
+	})
+
+	// inicia job async
+	rec := requisitar(rotas, http.MethodPost, "/api/corrigir/aplicar", bodyJSON(map[string]any{
+		"projeto":       dir,
+		"recursivo":     false,
+		"incluir_major": false,
+		"forcar":        false,
+	}))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("POST /api/corrigir/aplicar status = %d, esperado 202; corpo = %s", rec.Code, rec.Body.String())
+	}
+	var inicio struct {
+		ID      string `json:"id"`
+		Projeto string `json:"projeto"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &inicio); err != nil {
+		t.Fatalf("JSON invalido: %v; corpo = %s", err, rec.Body.String())
+	}
+	if inicio.ID == "" {
+		t.Fatal("id vazio")
+	}
+
+	estado := aguardarCorrecao(t, rotas, inicio.ID)
+	if estado.Status != statusConcluido {
+		t.Fatalf("status = %q, esperado concluido; erro = %s", estado.Status, estado.Erro)
+	}
+	if estado.Resultado == nil {
+		t.Fatal("resultado ausente")
+	}
+	if len(estado.Resultado.Projetos) != 1 {
+		t.Fatalf("esperado 1 projeto no resultado, obteve %d", len(estado.Resultado.Projetos))
+	}
+	pr := estado.Resultado.Projetos[0]
+	if pr.VulnsAntes != 1 {
+		t.Errorf("VulnsAntes = %d, esperado 1", pr.VulnsAntes)
+	}
+	// Deve ter ao menos 1 acao aplicada (npm install lodash@4.17.21)
+	achouAplicado := false
+	for _, r := range pr.Resultados {
+		if r.Status == "aplicado" && r.Acao.Nome == "lodash" {
+			achouAplicado = true
+		}
+	}
+	if !achouAplicado {
+		t.Errorf("esperava acao aplicada para lodash; resultados=%+v", pr.Resultados)
+	}
+	// executor fake foi chamado (git rev-parse, git status, npm install ...)
+	if len(chamadas) == 0 {
+		t.Error("executor fake nao foi chamado")
+	}
+
+	// HTML
+	recHTML := requisitar(rotas, http.MethodGet, "/api/corrigir/"+inicio.ID+"/html", "")
+	if recHTML.Code != http.StatusOK {
+		t.Fatalf("GET /api/corrigir/{id}/html status = %d; corpo = %s", recHTML.Code, recHTML.Body.String())
+	}
+	if ct := recHTML.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Errorf("Content-Type HTML = %q", ct)
+	}
+	pagina := recHTML.Body.String()
+	for _, trecho := range []string{"VIGIA Supply Chain", "lodash", "aplicado"} {
+		if !strings.Contains(pagina, trecho) {
+			t.Errorf("HTML nao contem %q", trecho)
+		}
+	}
+
+	// ID inexistente
+	if rec404 := requisitar(rotas, http.MethodGet, "/api/corrigir/nao-existe", ""); rec404.Code != http.StatusNotFound {
+		t.Errorf("GET corrigir inexistente status = %d, esperado 404", rec404.Code)
+	}
+}
+
+func TestCorrigirPlanoEntradaInvalida(t *testing.T) {
+	h := NovoHandler(nil).Rotas()
+	rec := requisitar(h, http.MethodPost, "/api/corrigir/plano", `{"projeto":""}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, esperado 400; corpo = %s", rec.Code, rec.Body.String())
+	}
+}
+

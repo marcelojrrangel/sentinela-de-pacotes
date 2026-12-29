@@ -848,6 +848,43 @@
   }
   .avisos ul { margin: 0; padding-left: 18px; }
 
+  /* ---------- Corrigir ---------- */
+  .corrigir-panel { padding: 20px 22px 16px; }
+  .corrigir-form { display: grid; gap: 12px; }
+  .corrigir-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .corrigir-field { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 260px; }
+  .corrigir-field label, .corrigir-checks label {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+  }
+  .corrigir-field input[type="text"] {
+    height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #22344d; background: #050a12;
+    color: var(--text); font-family: var(--mono); font-size: 13px; outline: none;
+  }
+  .corrigir-field input[type="text"]:focus { border-color: rgba(56,189,248,.75); box-shadow: 0 0 0 3px rgba(56,189,248,.16); }
+  .corrigir-checks { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+  .corrigir-checks label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+  .corrigir-checks input[type="checkbox"] { accent-color: #22d3ee; width: 16px; height: 16px; }
+  .corrigir-acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn-acao.perigo { border-color: rgba(251,146,60,.45); background: rgba(251,146,60,.12); color: #fed7aa; }
+  .btn-acao.perigo:hover { background: rgba(251,146,60,.22); border-color: rgba(251,146,60,.8); }
+  .corrigir-status { margin-top: 10px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); min-height: 18px; }
+  .corrigir-status.erro { color: #fecaca; }
+  .corrigir-status.ok { color: #bbf7d0; }
+  .corrigir-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 12px 0; }
+  .corrigir-resumo .stat { min-height: auto; }
+  .corrigir-bloco { margin-top: 14px; }
+  .corrigir-bloco h3 { margin: 0 0 8px 0; font-family: var(--mono); font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--muted); }
+  .tabela-plano { width: 100%; border-collapse: collapse; min-width: 760px; }
+  .tabela-plano th, .tabela-plano td { padding: 10px 10px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 12.5px; }
+  .tabela-plano th { text-align: left; font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .st-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-family: var(--mono); font-size: 10px; font-weight: 700; text-transform: uppercase; border: 1px solid transparent; }
+  .st-aplicavel { color: #86efac; background: rgba(34,197,94,.14); border-color: rgba(34,197,94,.42); }
+  .st-aplicado { color: #86efac; background: rgba(34,197,94,.14); border-color: rgba(34,197,94,.42); }
+  .st-pulado, .st-pulado-major { color: #fde68a; background: rgba(245,197,66,.14); border-color: rgba(245,197,66,.42); }
+  .st-nao-suportado { color: #bfdbfe; background: rgba(96,165,250,.14); border-color: rgba(96,165,250,.42); }
+  .st-erro, .st-bloqueado { color: #fecaca; background: rgba(239,68,68,.16); border-color: rgba(239,68,68,.45); }
+  .corrigir-link-html { color: #7dd3fc; font-family: var(--mono); font-size: 12px; }
+
   footer {
     padding: 0 20px 26px;
     text-align: center;
@@ -969,6 +1006,74 @@
     <div class="toolbar-acoes">
       <a id="btn-export-html" class="btn-acao primario" href="#" target="_blank" rel="noopener" aria-disabled="true">Exportar HTML (PDF)</a>
       <a id="btn-export-json" class="btn-acao" href="#" aria-disabled="true">Baixar JSON</a>
+    </div>
+  </section>
+
+  <section class="panel corrigir-panel" aria-label="Corrigir vulnerabilidades">
+    <div class="table-head">
+      <div>
+        <h2>Corrigir vulnerabilidades</h2>
+        <p class="table-sub">Simule o plano (dry-run) ou aplique corre&ccedil;&otilde;es com seguran&ccedil;a. Reusa a an&aacute;lise e o cliente OSV.</p>
+      </div>
+      <span id="corrigir-chip" class="chip" hidden></span>
+    </div>
+    <div class="corrigir-form">
+      <div class="corrigir-row">
+        <div class="corrigir-field">
+          <label for="corrigir-projeto">Projeto (ou raiz)</label>
+          <input id="corrigir-projeto" type="text" placeholder="Ex.: D:\projetos\meu-projeto" spellcheck="false" autocapitalize="off">
+        </div>
+      </div>
+      <div class="corrigir-checks">
+        <label><input id="corrigir-recursivo" type="checkbox"> Recursivo</label>
+        <label><input id="corrigir-major" type="checkbox"> Incluir major</label>
+        <label><input id="corrigir-forcar" type="checkbox"> Forcar com Git sujo</label>
+      </div>
+      <div class="corrigir-acoes">
+        <button id="btn-plano" class="btn-acao" type="button">Simular plano (dry-run)</button>
+        <button id="btn-aplicar" class="btn-acao perigo" type="button">Aplicar corre&ccedil;&otilde;es</button>
+        <a id="btn-corrigir-html" class="btn-acao primario" href="#" target="_blank" rel="noopener" aria-disabled="true">Abrir relat&oacute;rio HTML</a>
+      </div>
+      <div id="corrigir-status" class="corrigir-status" aria-live="polite"></div>
+    </div>
+
+    <div id="corrigir-resultado" hidden>
+      <div id="corrigir-resumo" class="corrigir-resumo"></div>
+      <div class="corrigir-bloco">
+        <h3>Plano / A&ccedil;&otilde;es</h3>
+        <div class="table-scroll">
+          <table class="tabela-plano">
+            <thead>
+              <tr>
+                <th>Projeto</th>
+                <th>Status</th>
+                <th>Pacote</th>
+                <th>Vers&atilde;o</th>
+                <th>Mudan&ccedil;a</th>
+                <th>Motivo / Mensagem</th>
+              </tr>
+            </thead>
+            <tbody id="corrigir-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="corrigir-depois" class="corrigir-bloco" hidden>
+        <h3>Comparativo antes/depois</h3>
+        <div class="table-scroll">
+          <table class="tabela-plano">
+            <thead>
+              <tr>
+                <th>Projeto</th>
+                <th>Sem&aacute;foro</th>
+                <th>Vulns</th>
+                <th>Pacotes vulner&aacute;veis</th>
+                <th>Aplicadas / Erros</th>
+              </tr>
+            </thead>
+            <tbody id="corrigir-comparativo"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -1521,6 +1626,266 @@
 
   input.addEventListener("input", function () {
     if (!erroBox.hidden) ocultarErro();
+  });
+
+  // ---------- Corrigir ----------
+  var corrProjeto = document.getElementById("corrigir-projeto");
+  var corrRecursivo = document.getElementById("corrigir-recursivo");
+  var corrMajor = document.getElementById("corrigir-major");
+  var corrForcar = document.getElementById("corrigir-forcar");
+  var btnPlano = document.getElementById("btn-plano");
+  var btnAplicar = document.getElementById("btn-aplicar");
+  var btnCorrigirHtml = document.getElementById("btn-corrigir-html");
+  var corrStatus = document.getElementById("corrigir-status");
+  var corrResultado = document.getElementById("corrigir-resultado");
+  var corrResumo = document.getElementById("corrigir-resumo");
+  var corrTbody = document.getElementById("corrigir-tbody");
+  var corrDepois = document.getElementById("corrigir-depois");
+  var corrComparativo = document.getElementById("corrigir-comparativo");
+  var corrChip = document.getElementById("corrigir-chip");
+
+  function setCorrigirStatus(msg, cls) {
+    corrStatus.textContent = msg || "";
+    corrStatus.className = "corrigir-status" + (cls ? " " + cls : "");
+  }
+  function setCorrigirBusy(busy) {
+    btnPlano.disabled = busy;
+    btnAplicar.disabled = busy;
+  }
+  function limparCorrigirHTML() {
+    btnCorrigirHtml.setAttribute("href", "#");
+    btnCorrigirHtml.setAttribute("aria-disabled", "true");
+  }
+  function limparCorrigir() {
+    corrResultado.hidden = true;
+    corrResumo.replaceChildren();
+    corrTbody.replaceChildren();
+    corrComparativo.replaceChildren();
+    corrDepois.hidden = true;
+    corrChip.hidden = true;
+    corrChip.textContent = "";
+    limparCorrigirHTML();
+    setCorrigirStatus("");
+  }
+  function escapeTxt(s) { return String(s == null ? "" : s); }
+  function classeStatus(s) {
+    var v = String(s || "").toLowerCase();
+    if (v === "aplicavel") return "st-aplicavel";
+    if (v === "aplicado") return "st-aplicado";
+    if (v === "pulado-major" || v === "pulado") return "st-pulado";
+    if (v === "nao-suportado") return "st-nao-suportado";
+    if (v === "erro" || v === "bloqueado") return "st-erro";
+    return "st-pulado";
+  }
+  function pillStatus(s) {
+    var span = el("span", "st-pill " + classeStatus(s), s || "-");
+    return span;
+  }
+  function addResumo(label, value) {
+    var card = el("div", "panel stat");
+    card.style.padding = "10px 12px";
+    card.appendChild(el("div", "label", label));
+    var v = el("div", "value", value);
+    v.style.fontSize = "18px";
+    card.appendChild(v);
+    corrResumo.appendChild(card);
+  }
+
+  function renderPlano(projetos) {
+    corrTbody.replaceChildren();
+    corrComparativo.replaceChildren();
+    corrDepois.hidden = true;
+    corrResumo.replaceChildren();
+    var total = 0, aplicaveis = 0, pulados = 0, naoSup = 0;
+    (projetos || []).forEach(function (p) {
+      var plano = Array.isArray(p.plano) ? p.plano : [];
+      if (plano.length === 0) {
+        var tr0 = document.createElement("tr");
+        tr0.appendChild(el("td", "", p.nome || p.caminho || "-"));
+        tr0.appendChild(pillStatus(p.erro ? "erro" : "sem-acoes"));
+        tr0.appendChild(el("td", "muted", p.erro ? "-" : "Nenhuma correção sugerida"));
+        tr0.appendChild(el("td", "muted", "-"));
+        tr0.appendChild(el("td", "muted", "-"));
+        tr0.appendChild(el("td", "", p.erro || "Nenhum pacote vulnerável com versão segura sugerida."));
+        corrTbody.appendChild(tr0);
+        return;
+      }
+      plano.forEach(function (a) {
+        total++;
+        if (a.decisao === "aplicavel") aplicaveis++;
+        else if (a.decisao === "nao-suportado") naoSup++;
+        else pulados++;
+        var tr = document.createElement("tr");
+        tr.appendChild(el("td", "", p.nome || p.caminho || "-"));
+        var tdS = document.createElement("td"); tdS.appendChild(pillStatus(a.decisao || "-")); tr.appendChild(tdS);
+        var tdPkg = document.createElement("td");
+        tdPkg.appendChild(el("code", "versao", (a.nome || "?") + " (" + (a.ecossistema || "?") + ")"));
+        tr.appendChild(tdPkg);
+        tr.appendChild(el("td", "", escapeTxt(a.de || "?") + " -> " + escapeTxt(a.para || "?")));
+        tr.appendChild(el("td", "", a.mudanca || "-"));
+        tr.appendChild(el("td", "", a.motivo || (a.bin ? (a.bin + " " + (a.args || []).join(" ")) : "-")));
+        corrTbody.appendChild(tr);
+      });
+    });
+    addResumo("Ações no plano", String(total));
+    addResumo("Aplicáveis", String(aplicaveis));
+    addResumo("Puladas (major/outro)", String(pulados));
+    addResumo("Não suportadas", String(naoSup));
+    corrResultado.hidden = false;
+  }
+
+  function renderCorrecao(resultado) {
+    var projetos = (resultado && Array.isArray(resultado.projetos)) ? resultado.projetos : [];
+    // Render tabela de acoes por resultado
+    var planoLike = projetos.map(function (p) {
+      var acoes = Array.isArray(p.resultados) ? p.resultados : [];
+      return {
+        nome: p.nome || p.caminho,
+        caminho: p.caminho,
+        erro: p.erro,
+        plano: acoes.map(function (r) {
+          var a = r.acao || {};
+          return {
+            decisao: r.status || a.decisao,
+            nome: a.nome,
+            ecossistema: a.ecossistema,
+            de: a.de,
+            para: a.para,
+            mudanca: a.mudanca,
+            motivo: r.mensagem || a.motivo,
+            bin: a.bin,
+            args: a.args
+          };
+        })
+      };
+    });
+    renderPlano(planoLike);
+
+    // Resumo comparativo
+    corrComparativo.replaceChildren();
+    var totalAplicadas = 0, totalErros = 0;
+    projetos.forEach(function (p) {
+      var resultados = Array.isArray(p.resultados) ? p.resultados : [];
+      var aplicadas = 0, erros = 0;
+      resultados.forEach(function (r) {
+        if (r.status === "aplicado") aplicadas++;
+        if (r.status === "erro") erros++;
+      });
+      totalAplicadas += aplicadas;
+      totalErros += erros;
+      var tr = document.createElement("tr");
+      tr.appendChild(el("td", "", p.nome || p.caminho || "-"));
+      var sem = (p.semaforo_antes || "-") + " -> " + (p.semaforo_depois || "-");
+      tr.appendChild(el("td", "", sem));
+      var dv = (typeof p.delta_vulns === "number") ? p.delta_vulns : 0;
+      var dp = (typeof p.delta_pacotes_vulneraveis === "number") ? p.delta_pacotes_vulneraveis : 0;
+      tr.appendChild(el("td", "", String(p.vulns_antes || 0) + " -> " + String(p.vulns_depois || 0) + " (" + (dv > 0 ? "+" : "") + dv + ")"));
+      tr.appendChild(el("td", "", String(p.pacotes_vulneraveis_antes || 0) + " -> " + String(p.pacotes_vulneraveis_depois || 0) + " (" + (dp > 0 ? "+" : "") + dp + ")"));
+      tr.appendChild(el("td", "", String(aplicadas) + " / " + String(erros) + (p.erro ? " (" + p.erro + ")" : "")));
+      corrComparativo.appendChild(tr);
+    });
+    addResumo("Aplicadas (total)", String(totalAplicadas));
+    addResumo("Erros (total)", String(totalErros));
+    corrDepois.hidden = projetos.length === 0;
+  }
+
+  async function pedirPlano() {
+    var projeto = (corrProjeto.value || "").trim() || input.value.trim();
+    if (!projeto) { setCorrigirStatus("Informe o caminho do projeto.", "erro"); corrProjeto.focus(); return; }
+    corrProjeto.value = projeto;
+    limparCorrigir();
+    setCorrigirBusy(true);
+    setCorrigirStatus("Gerando plano (dry-run)...", "");
+    try {
+      var resp = await fetch("/api/corrigir/plano", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projeto: projeto, recursivo: !!corrRecursivo.checked, incluir_major: !!corrMajor.checked })
+      });
+      var dados = null;
+      try { dados = await resp.json(); } catch (e) { dados = null; }
+      if (!resp.ok) throw new Error((dados && dados.erro) ? dados.erro : ("Erro HTTP " + resp.status));
+      var projetos = (dados && Array.isArray(dados.projetos)) ? dados.projetos : [];
+      renderPlano(projetos);
+      corrChip.textContent = projeto;
+      corrChip.title = projeto;
+      corrChip.hidden = false;
+      setCorrigirStatus("Plano gerado para " + projetos.length + " projeto(s).", "ok");
+    } catch (err) {
+      setCorrigirStatus("Falha ao gerar plano: " + (err && err.message ? err.message : String(err)), "erro");
+    } finally {
+      setCorrigirBusy(false);
+    }
+  }
+
+  async function acompanharCorrecao(id) {
+    while (true) {
+      var resp = await fetch("/api/corrigir/" + encodeURIComponent(id), { cache: "no-store" });
+      var estado = null;
+      try { estado = await resp.json(); } catch (e) { estado = null; }
+      if (!resp.ok) throw new Error((estado && estado.erro) ? estado.erro : ("Erro HTTP " + resp.status));
+      if (!estado) throw new Error("Resposta vazia do servidor.");
+      if (estado.status === "analisando" || estado.status === "descobrindo") {
+        var msg = "Correção em andamento";
+        if (estado.total) msg += ": " + (estado.analisados || 0) + "/" + estado.total;
+        if (estado.atual) msg += " - " + estado.atual;
+        setCorrigirStatus(msg + "...", "");
+      }
+      if (estado.status === "concluido") {
+        if (!estado.resultado) throw new Error("Correção concluída sem resultado.");
+        renderCorrecao(estado.resultado);
+        btnCorrigirHtml.setAttribute("href", "/api/corrigir/" + encodeURIComponent(id) + "/html");
+        btnCorrigirHtml.setAttribute("aria-disabled", "false");
+        setCorrigirStatus("Correção concluída.", "ok");
+        return;
+      }
+      if (estado.status === "erro") throw new Error(estado.erro || "Falha na correção.");
+      await esperar(400);
+    }
+  }
+
+  async function aplicarCorrecoes() {
+    var projeto = (corrProjeto.value || "").trim() || input.value.trim();
+    if (!projeto) { setCorrigirStatus("Informe o caminho do projeto.", "erro"); corrProjeto.focus(); return; }
+    corrProjeto.value = projeto;
+    var msg = "Aplicar correções em:\n" + projeto + "\n\n" +
+      "Recursivo: " + (corrRecursivo.checked ? "sim" : "não") + "\n" +
+      "Incluir major: " + (corrMajor.checked ? "sim" : "não") + "\n" +
+      "Forcar com Git sujo: " + (corrForcar.checked ? "sim" : "não") + "\n\n" +
+      "Isso pode alterar arquivos do projeto. Continuar?";
+    if (!window.confirm(msg)) return;
+
+    limparCorrigir();
+    setCorrigirBusy(true);
+    setCorrigirStatus("Iniciando correção...", "");
+    try {
+      var resp = await fetch("/api/corrigir/aplicar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projeto: projeto, recursivo: !!corrRecursivo.checked, incluir_major: !!corrMajor.checked, forcar: !!corrForcar.checked })
+      });
+      var dados = null;
+      try { dados = await resp.json(); } catch (e) { dados = null; }
+      if (!resp.ok) throw new Error((dados && dados.erro) ? dados.erro : ("Erro HTTP " + resp.status));
+      if (!dados || !dados.id) throw new Error("Resposta inválida do servidor.");
+      corrChip.textContent = projeto;
+      corrChip.title = projeto;
+      corrChip.hidden = false;
+      await acompanharCorrecao(dados.id);
+    } catch (err) {
+      setCorrigirStatus("Falha ao aplicar correções: " + (err && err.message ? err.message : String(err)), "erro");
+    } finally {
+      setCorrigirBusy(false);
+    }
+  }
+
+  btnPlano.addEventListener("click", function () { pedirPlano(); });
+  btnAplicar.addEventListener("click", function () { aplicarCorrecoes(); });
+  btnCorrigirHtml.addEventListener("click", function (ev) {
+    if (btnCorrigirHtml.getAttribute("aria-disabled") === "true") ev.preventDefault();
+  });
+  input.addEventListener("change", function () {
+    if (!corrProjeto.value.trim()) corrProjeto.value = input.value.trim();
   });
 
   limparResultado();
