@@ -34,7 +34,7 @@ func main() {
 
 	if *webFlag {
 		servidor := web.NovoServidor(nil)
-		fmt.Printf("Vigia Supply Chain - painel web em http://%s\n", servidor.Addr)
+		fmt.Printf("Sentinela de Pacotes - painel web em http://%s\n", servidor.Addr)
 		fmt.Println("Pressione Ctrl+C para encerrar.")
 		if err := servidor.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			fmt.Fprintf(os.Stderr, "erro ao iniciar painel web: %v\n", err)
@@ -161,7 +161,7 @@ func executarCorrigir(args []string) {
 
 	if *htmlSaida != "" {
 		relHTML := corrigir.RelatorioCorrecao{
-			Titulo:   "VIGIA Supply Chain - Relatorio de Correcao",
+			Titulo:   "Sentinela de Pacotes - Relatorio de Correcao",
 			Projetos: []corrigir.ProjetoCorrecao{corrigir.ProjetoCorrecaoDeComparativo("", *projeto, comparativo)},
 		}
 		pagina, err := corrigir.GerarHTML(relHTML)
@@ -315,7 +315,7 @@ func executarCorrigirRecursivo(raiz string, client *osv.Cliente, incluirMajor, a
 
 	if aplicar && htmlSaida != "" {
 		relHTML := corrigir.RelatorioCorrecao{
-			Titulo:   "VIGIA Supply Chain - Relatorio de Correcao (recursivo)",
+			Titulo:   "Sentinela de Pacotes - Relatorio de Correcao (recursivo)",
 			Projetos: projetosHTML,
 		}
 		pagina, err := corrigir.GerarHTML(relHTML)
@@ -355,7 +355,7 @@ func relatorioDeProjetoVarredura(p analise.ProjetoVarredura) *relatorio.Relatori
 }
 
 func imprimirPlanoCorrigir(plano []corrigir.Acao) {
-	fmt.Println("VIGIA Supply Chain - Plano de correcao (dry-run)")
+	fmt.Println("Sentinela de Pacotes - Plano de correcao (dry-run)")
 	fmt.Printf("Acoes: %d\n\n", len(plano))
 	if len(plano) == 0 {
 		fmt.Println("Nenhuma correcao sugerida.")
@@ -373,7 +373,7 @@ func imprimirPlanoCorrigir(plano []corrigir.Acao) {
 }
 
 func imprimirComparativoCorrigir(c corrigir.Comparativo) {
-	fmt.Println("VIGIA Supply Chain - Correcao aplicada (antes/depois)")
+	fmt.Println("Sentinela de Pacotes - Correcao aplicada (antes/depois)")
 	fmt.Printf("Semaforo: %s -> %s\n", c.SemaforoAntes, c.SemaforoDepois)
 	fmt.Printf("Vulnerabilidades: %d -> %d (delta %d)\n", totalVulnsRel(c.Antes), totalVulnsRel(c.Depois), c.DeltaVulns)
 	fmt.Printf("Pacotes vulneraveis: %d -> %d (delta %d)\n", pacotesVulneraveisRel(c.Antes), pacotesVulneraveisRel(c.Depois), c.DeltaPacotesVulneraveis)
@@ -478,7 +478,7 @@ func executarVarreduraRecursiva(raiz string, imprimirJSON bool, htmlSaida string
 func imprimirVarredura(v *analise.Varredura) {
 	corGeral := corSemaforo(v.Semaforo)
 	reset := "\033[0m"
-	fmt.Printf("%sVIGIA Supply Chain - Varredura recursiva: %s%s\n", corGeral, v.Raiz, reset)
+	fmt.Printf("%sSentinela de Pacotes - Varredura recursiva: %s%s\n", corGeral, v.Raiz, reset)
 	fmt.Printf("%sSemaforo geral: %s%s | Projetos: %d | Pacotes: %d | Vulnerabilidades: %d\n",
 		corGeral, v.Semaforo, reset, v.Totais.Projetos, v.Totais.Pacotes, v.Totais.Vulnerabilidades)
 	fmt.Printf("Projetos: verde %d | amarelo %d | vermelho %d | inconclusivo %d | erro %d\n\n",

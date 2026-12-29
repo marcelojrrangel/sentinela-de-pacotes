@@ -127,7 +127,7 @@ func TestGerarHTML_ListaProjetos(t *testing.T) {
 		t.Fatalf("GerarHTML retornou erro: %v", err)
 	}
 
-	for _, e := range []string{"proj-a", "proj-b", "/raiz/a", "/raiz/b", "(-2)", "(0)", "VIGIA Supply Chain - Relatorio de Correcao"} {
+	for _, e := range []string{"proj-a", "proj-b", "/raiz/a", "/raiz/b", "(-2)", "(0)", "Sentinela de Pacotes - Relatorio de Correcao"} {
 		if !strings.Contains(html, e) {
 			t.Fatalf("HTML nao contem %q", e)
 		}

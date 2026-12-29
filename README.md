@@ -1,220 +1,185 @@
-# Vigia Supply Chain
+# Sentinela de Pacotes
 
-Analisador de cadeia de suprimentos de software para projetos Node.js (NPM), Python (PyPI)
-e .NET (NuGet), consultando a base de vulnerabilidades [OSV](https://api.osv.dev) e
-classificando o risco com um semáforo (verde / amarelo / vermelho) no terminal, em JSON,
-em um painel web local ou em relatório HTML standalone imprimível para PDF. Para cada
-pacote vulnerável, sugere a versão corrigida e o comando de atualização do ecossistema,
-ordenando os reparos por severidade (CVSS/OSV).
+Analisador e corretor seguro de dependências para projetos Node.js (NPM), Python (PyPI) e .NET (NuGet), consultando a base pública de vulnerabilidades [OSV](https://osv.dev) e classificando o risco com semáforo (verde / amarelo / vermelho / inconclusivo).
 
-Também faz **varredura recursiva** a partir de uma pasta raiz (ex.: `D:\projetos`):
-descobre projetos suportados, respeita diretórios ignorados, agrupa os resultados por
-pasta de projeto e consolida totais e semáforo geral.
+O **Sentinela de Pacotes** varre dependências de forma recursiva, consulta a OSV, sugere a versão segura, classifica a mudança (`patch`/`minor` vs. `major`), simula correções em *dry-run* e pode aplicar correções com travas de segurança. Gera relatório no terminal, JSON e HTML standalone (imprimível para PDF), além de expor um painel web local.
 
-## Visão
+> Nome de exibição: **Sentinela de Pacotes**. O módulo Go e o binário `cmd/vigia` permanecem com o nome técnico atual para compatibilidade.
 
-O **Vigia Supply Chain** lê o inventário de dependências de um projeto:
+## O que o projeto faz
 
-- **NPM**: `package-lock.json`
-- **PyPI**: `requirements.txt`
-- **NuGet**: `packages.lock.json` (dependências por framework, tipo `Direct`/`Transitive` e
-  versão `resolved`); quando não há lock no diretório do projeto, lê os `PackageReference`
-  (`Include`/`Version`) dos arquivos `.csproj`, resolvendo referências sem `Version` pelas
-  versões centrais de `Directory.Packages.props` (`PackageVersion` `Include`/`Version`),
-  procurando o arquivo no diretório do projeto e subindo a árvore até encontrar o mais próximo
-  (Central Package Management do .NET)
-- Extensões do VS Code instaladas
+- **Varredura recursiva de dependências** a partir de uma pasta raiz, descobrindo projetos suportados e ignorando diretórios como `.git`, `node_modules`, `bin`, `obj`, `.vs`, `venv`, `.venv`, `Library` e `testdata`.
+- **Inventário por ecossistema**:
+  - **NPM**: `package-lock.json`
+  - **PyPI**: `requirements.txt`
+  - **NuGet**: `packages.lock.json` (dependências por framework, tipo `Direct`/`Transitive` e versão `resolved`); quando não há lock, lê `PackageReference` (`Include`/`Version`) dos `.csproj`, resolvendo referências sem `Version` pelo `Directory.Packages.props` mais próximo (Central Package Management).
+- **Consulta à OSV** (`/v1/querybatch` e `/v1/vulns/{id}`) com cache em memória do cliente, sem chaves de API e sem enviar código-fonte.
+- **Relatório de risco** com semáforo, total de vulnerabilidades, pacotes afetados, versão segura sugerida, comando de atualização e mitigação quando não há correção publicada.
+- **Classificação da mudança** da correção: `patch`, `minor`, `major`, `desconhecida` ou `none` (usada pelo plano de correção para decidir o que é seguro aplicar por padrão).
+- **Correção segura** (CLI e painel web): plano em dry-run, aplicação opcional, guarda Git, execução tipada sem shell, re-scan após aplicar e relatório comparativo antes/depois.
 
-Depois consulta a API `api.osv.dev/v1/querybatch` (enviando nome, ecossistema e versão de
-cada pacote) para verificar vulnerabilidades conhecidas, busca o detalhe de cada ID
-encontrado em `GET /v1/vulns/{id}` (com cache em memória) e emite um relatório com
-classificação de risco por semáforo e top 10 reparos ordenados por severidade. Os
-ecossistemas enviados à OSV são `npm`, `PyPI` e `NuGet`.
+## Classificação do semáforo
 
-Objetivo: detecção rápida de dependências vulneráveis antes de entregar código em produção,
-sem segredos nem chaves de API (a OSV é pública e não requer autenticação).
-
-## Varredura recursiva e agrupamento
-
-A partir de uma pasta raiz, o Vigia percorre a árvore recursivamente e ignora os
-diretórios `.git`, `node_modules`, `bin`, `obj`, `.vs`, `venv`, `.venv`, `Library` e
-`testdata` em qualquer nível. São detectados os manifestos suportados:
-
-- `package-lock.json` (npm)
-- `requirements.txt` (PyPI)
-- `packages.lock.json` (NuGet)
-- `*.csproj` (NuGet) e `Directory.Packages.props` (Central Package Management)
-
-O resultado é **agrupado por pasta de projeto**: manifestos na mesma pasta formam um único
-projeto; arquivos `.csproj` aninhados são agrupados na pasta do `Directory.Packages.props`
-mais próximo (subindo até a raiz), e cada pasta de projeto lista seus manifestos e
-ecossistemas. Os projetos são analisados com o mesmo cliente OSV (cache compartilhado) e o
-relatório consolidado traz totais gerais, contagem de projetos por semáforo, semáforo geral
-e os reparos de cada projeto. Falhas em um projeto não interrompem os demais: ele fica com
-semáforo `erro` e a mensagem registrada.
-
-## Sugestões de reparo e severidade
-
-Para cada pacote vulnerável o relatório mostra:
-
-- **Versão atual** (`versao` no JSON)
-- **Versão segura sugerida** (`versao_segura_sugerida`), extraída de
-  `affected[].ranges[].events[].fixed` quando existe correção publicada
-- **Comando de atualização** (`comando_atualizacao`) conforme o ecossistema:
-  - npm: `npm install pacote@versao`
-  - PyPI: `pip install pacote==versao`
-  - NuGet: `dotnet add package Pacote --version versao`
-- **Sem correção publicada** (`sem_correcao_publicada: true`) com
-  `mitigacao` genérica quando a OSV não informa uma versão corrigida
-
-Quando um pacote tem várias vulnerabilidades, a versão segura sugerida é a maior entre as
-versões corrigidas necessárias para resolver todas elas. As vulnerabilidades e os pacotes
-são ordenados por severidade usando `severity`/CVSS da OSV (CVSS v2.0, v3.0, v3.1 e v4.0)
-e, como fallback, `database_specific.severity`. O terminal exibe o **top 10 reparos**.
-
-## Arquitetura
-
-```
-vigia-supply-chain/
-├── cmd/vigia/
-│   └── main.go          # ponto de entrada: flags -projeto, -json, -recursivo, -html e -web
-├── internal/analise/
-│   ├── analise.go       # orquestracao compartilhada (inventario + OSV + relatorio)
-│   └── varredura.go     # varredura recursiva, agrupamento, totais e progresso
-├── internal/descoberta/
-│   ├── descoberta.go    # descoberta recursiva de projetos, ignores e agrupamento por pasta
-│   └── descoberta_test.go
-├── internal/exportacao/
-│   ├── exportacao.go    # relatorio HTML standalone imprimivel (PDF) e JSON
-│   └── exportacao_test.go
-├── internal/web/
-│   ├── web.go           # servidor HTTP em 127.0.0.1:8770, rotas e API JSON
-│   ├── index.html       # pagina unica embutida com go:embed (HTML/CSS/JS)
-│   └── web_test.go      # testes do handler HTTP com httptest
-├── internal/inventario/
-│   ├── inventario.go    # package-lock.json, requirements.txt, NuGet (packages.lock.json/.csproj + Directory.Packages.props), code --list-extensions
-│   ├── inventario_test.go
-│   ├── nuget_test.go     # testes dos parsers .NET com fixtures (lock e CPM)
-│   └── testdata/
-│       ├── nuget/        # fixtures packages.lock.json e Sample.csproj
-│       └── cpm/          # fixture Central Package Management (Directory.Packages.props + csproj)
-├── internal/osv/
-│   ├── osv.go           # cliente da API api.osv.dev/v1/querybatch e /v1/vulns/{id}
-│   ├── reparo.go        # extração de affected.ranges.events.fixed
-│   ├── severidade.go    # severidade/CVSS (v2, v3 e v4) e fallback database_specific
-│   └── osv_test.go
-├── internal/relatorio/
-│   ├── relatorio.go     # semaforo, reparos, ordenacao, impressao terminal e JSON
-│   └── relatorio_test.go
-├── internal/versao/
-│   ├── versao.go        # comparacao de versoes npm/NuGet (semver) e PyPI (PEP 440)
-│   └── versao_test.go
-├── go.mod
-└── README.md
-```
-
-Camadas:
-
-- `cmd/vigia`: orquestração da linha de comando (flags, chamada do núcleo e saída).
-- `internal/analise`: orquestração reutilizada pelo CLI e pelo painel web; lê o inventário,
-  consulta a OSV (com cache em memória), gera o relatório e executa a varredura recursiva
-  agrupada com callback de progresso.
-- `internal/descoberta`: descoberta recursiva de projetos com ignores e agrupamento por
-  pasta (incluindo resolução de `.csproj` para o `Directory.Packages.props` mais próximo).
-- `internal/exportacao`: geração do relatório HTML standalone (CSS embutido, botão
-  Imprimir/Salvar PDF e `@media print`) e do JSON para download.
-- `internal/web`: painel local com página única embutida, API de análise de projeto único,
-  API assíncrona de varredura recursiva com progresso e endpoints de exportação.
-- `internal/inventario`: parsers de lockfiles NPM/PyPI/NuGet, `.csproj` e lista de extensões do VS Code.
-- `internal/osv`: cliente HTTP para `POST /v1/querybatch` e `GET /v1/vulns/{id}` da OSV,
-  com cache em memória dos detalhes, extração de versões corrigidas e classificação de severidade.
-- `internal/relatorio`: classificação do semáforo com base no total de vulnerabilidades,
-  consolidação de reparos/comandos, ordenação por severidade e impressão colorida no terminal
-  ou JSON no stdout.
-- `internal/versao`: comparação de versões para escolher a correção correta em cada ramo.
-
-### Classificação do semáforo
-
-| Semaforo     | Critério |
+| Semáforo     | Critério |
 |--------------|----------|
 | Verde        | 0 vulnerabilidades com pelo menos 1 pacote analisado |
 | Amarelo      | 1 a 10 vulnerabilidades |
 | Vermelho     | mais de 10 vulnerabilidades |
 | Inconclusivo | 0 pacotes analisados (nunca gera verde sem inventário) |
 
-## Painel web local
+## Correção segura (`vigia corrigir`)
 
-O flag `-web` sobe um servidor HTTP **somente em `127.0.0.1:8770`** (loopback, sem
-exposição na rede) com uma página única embutida no binário via `go:embed`. Usa apenas
-a biblioteca padrão do Go, sem CDN, sem dependências de front-end e sem segredos.
+O subcomando `corrigir` gera um plano e, por padrão, roda em **dry-run** (não altera arquivos). A aplicação real só ocorre com `-aplicar`.
 
 ```bash
-# compilar e abrir o painel
-go build -o vigia.exe ./cmd/vigia
-./vigia.exe -web
+# Dry-run (padrão): mostra o plano sem alterar nada
+vigia corrigir -projeto ./caminho/do/projeto
 
-# abra no navegador:
-# http://127.0.0.1:8770
+# Aplicar correções seguras (patch/minor)
+vigia corrigir -projeto ./caminho/do/projeto -aplicar
+
+# Incluir correções major/0.x/desconhecidas (exige decisão explícita)
+vigia corrigir -projeto ./caminho/do/projeto -aplicar -incluir-major
+
+# Forçar aplicação mesmo com árvore Git suja/sem repo (use com cuidado)
+vigia corrigir -projeto ./caminho/do/projeto -aplicar -forcar
+
+# Corrigir recursivamente uma raiz (projeto a projeto)
+vigia corrigir -projeto D:\projetos -recursivo -aplicar
+
+# Saídas estruturadas
+vigia corrigir -projeto ./caminho/do/projeto -json
+vigia corrigir -projeto ./caminho/do/projeto -aplicar -html relatorio-correcao.html
 ```
 
-No painel você informa a **pasta raiz** (ex.: `D:\projetos`) e clica em **Varrer projetos**
-(ou pressiona Enter):
+### Flags do `corrigir`
 
-- **Progresso real da varredura**: barra com percentual, projetos analisados/total e o
-  caminho do projeto atual, atualizado por polling do estado da varredura;
-- **Semáforo geral** consolidado (verde, amarelo, vermelho, inconclusivo ou erro);
-- **Cards de totais gerais**: projetos (com quebra por semáforo), pacotes analisados,
-  pacotes vulneráveis, total de vulnerabilidades e reparos com versão segura;
-- **Lista de projetos** com o semáforo de cada um, ecossistemas, contagem de pacotes e
-  vulnerabilidades; **clicar no projeto expande os reparos** (tabela por severidade com
-  versão atual, versão segura sugerida, comando copiável e mitigação quando não há correção);
-- **Exportação**: **Exportar HTML (PDF)** abre o relatório standalone (abrindo em nova aba)
-  com botão *Imprimir / Salvar PDF* e estilos `@media print`; **Baixar JSON** baixa o
-  relatório completo da varredura;
-- **Estado de carregamento** e **erro claro** em caso de caminho inválido, JSON malformado,
-  falha de inventário ou indisponibilidade da OSV.
+| Flag | Descrição |
+|------|-----------|
+| `-projeto <caminho>` | Caminho do projeto (ou pasta raiz com `-recursivo`). |
+| `-aplicar` | Aplica as correções do plano. Sem esta flag, o modo é dry-run. |
+| `-incluir-major` | Inclui no plano correções `major`, `0.x` ou de mudança desconhecida (potencialmente quebráveis). |
+| `-forcar` | Ignora a trava de árvore Git suja/ausente ao aplicar. |
+| `-recursivo` | Varre recursivamente a raiz e corrige projeto a projeto. |
+| `-json` | Imprime o plano (dry-run) ou o comparativo (após aplicar) em JSON. |
+| `-html <arquivo>` | Grava relatório HTML standalone do comparativo de correção. |
 
-A API usada pela página também pode ser testada localmente:
+### Travas de segurança
+
+- **Dry-run por padrão**: sem `-aplicar`, nada é executado nem alterado.
+- **Guarda Git**: ao aplicar, bloqueia se a árvore Git estiver suja ou se não houver repositório Git (pode ser sobrescrita conscientemente com `-forcar`).
+- **Execução tipada sem shell**: comandos de correção são executados com `exec.CommandContext` (binário + argumentos), sem interpolação em shell.
+- **Reescrita segura de `requirements.txt` (PyPI)**: atualiza apenas dependências pinadas simples (`==`) cujo nome corresponde ao pacote alvo, preservando comentários/linhas não relacionadas; não reescreve formatos ambíguos.
+- **Re-scan reusando cliente OSV**: após aplicar, o projeto é reanalisado reutilizando o mesmo cliente OSV (cache em memória) para montar o comparativo antes/depois.
+- **Correções major/0.x/desconhecidas** ficam fora do plano padrão e só entram com `-incluir-major`.
+
+## Painel web local
+
+O flag `-web` sobe um servidor HTTP **somente em `127.0.0.1:8770`** (loopback, sem exposição na rede) com uma página única embutida no binário (`go:embed`). Usa apenas biblioteca padrão do Go, sem CDN e sem segredos.
 
 ```bash
-# projeto único (sincrono)
+vigia -web
+# abra no navegador: http://127.0.0.1:8770
+```
+
+### O que o painel oferece
+
+- **Varredura recursiva** da pasta raiz informada, com progresso real (projetos analisados/total e projeto atual).
+- **Semáforo geral** e cards de totais (projetos, pacotes, pacotes vulneráveis, vulnerabilidades, reparos com versão segura).
+- **Lista de projetos** expandível com detalhes por pacote (severidade, versão atual, versão segura, comando copiável, mitigação quando não há correção).
+- **Legendas/ajuda** nos controles (o que cada campo/opção faz).
+- **Exportação da varredura**: botão para abrir HTML standalone (imprimível/salvável em PDF) e download do JSON.
+- **Painel de correção** (plano/aplicar) com os mesmos campos do CLI: projeto/raiz, recursivo, incluir major, forçar com Git sujo; exibe plano/ações e comparativo antes/depois.
+- **Modal individual "Corrigir este projeto"** em cada card de projeto, pré-preenchendo o caminho do projeto para dry-run/aplicação focada.
+- **Seletor de pastas lazy nativo em Go** (botão "Procurar pasta"): navegação por unidades/pastas sob demanda, com busca/filtro local e suporte a caminho manual.
+  - Endpoints: `GET /api/fs/unidades` e `GET /api/fs/listar?caminho=...&ocultas=0|1`.
+  - Rápido no Windows (enumeração de unidades via Win32) e multiplataforma em Linux/macOS.
+  - Lista apenas diretórios, marca pastas com manifestos conhecidos/Git e não vaza erros internos.
+
+### API local (usada pelo painel)
+
+```bash
+# análise de um projeto (síncrono)
 curl -s -X POST http://127.0.0.1:8770/api/analise \
   -H "Content-Type: application/json" \
   -d '{"caminho":"/caminho/do/projeto"}'
 
-# varredura recursiva assincrona: retorna 202 com o id
+# varredura recursiva assíncrona (retorna 202 com id)
 curl -s -X POST http://127.0.0.1:8770/api/varrer \
   -H "Content-Type: application/json" \
   -d '{"caminho":"D:\\projetos"}'
 
-# progresso/resultado, exportacao JSON e HTML standalone
+# progresso/resultado e exportação
 curl -s http://127.0.0.1:8770/api/varrer/<id>
 curl -s -OJ http://127.0.0.1:8770/api/varrer/<id>/json
 curl -s http://127.0.0.1:8770/api/varrer/<id>/html
+
+# seletor de pastas (lazy)
+curl -s http://127.0.0.1:8770/api/fs/unidades
+curl -s "http://127.0.0.1:8770/api/fs/listar?caminho=D:\\projetos&ocultas=0"
 ```
 
-O handler HTTP é coberto por testes com `httptest` (página embutida, sucesso com OSV
-simulada, cache de detalhes, relatório inconclusivo, validações de entrada, erro da OSV,
-varredura recursiva agrupada, progresso assíncrono, exportação JSON/HTML e restrição de
-endereço). A descoberta, o agrupamento e a exportação têm testes dedicados.
+## Varredura recursiva e agrupamento
 
-## Roadmap
+A partir de uma pasta raiz, o Sentinela de Pacotes percorre a árvore recursivamente e ignora os diretórios `.git`, `node_modules`, `bin`, `obj`, `.vs`, `venv`, `.venv`, `Library` e `testdata` em qualquer nível. São detectados os manifestos suportados:
 
-- [x] Esqueleto do projeto (go.mod, cmd, internal, testes, README)
-- [x] Suporte a .NET/NuGet: `packages.lock.json` e fallback para `.csproj` (`PackageReference`)
-- [x] Central Package Management: `Directory.Packages.props` subindo a árvore e resolução de `PackageReference` sem `Version`
-- [x] Semáforo `inconclusivo` quando 0 pacotes são analisados
-- [x] Sugestões de reparo: versão corrigida (OSV `fixed`), comando por ecossistema,
-  mitigação genérica e ordenação por severidade/CVSS
-- [x] Painel web local (`-web` em `127.0.0.1:8770`) com página única embutida via `go:embed`, API JSON e testes com `httptest`
-- [x] Varredura recursiva a partir de uma pasta raiz (ideia do Marcelo): descoberta com ignores, agrupamento por pasta de projeto, totais gerais, semáforo por projeto e progresso
-- [x] Exportação do relatório: HTML standalone imprimível para PDF pelo navegador e download JSON
-- [ ] CLI robusta: flag -saida para escrever arquivo de relatório
-- [ ] Suporte a `package.json` (dependências diretas + devDependencies)
-- [ ] Suporte a `Pipfile.lock` e `poetry.lock`
-- [ ] Cache local de consultas OSV (evitar requisições repetidas)
-- [ ] CI/CD: varredura automática em pull requests com falha no semáforo vermelho
-- [ ] Integração com SBOM (CycloneDX / SPDX) como entrada e saída
+- `package-lock.json` (NPM)
+- `requirements.txt` (PyPI)
+- `packages.lock.json` (NuGet)
+- `*.csproj` (NuGet) e `Directory.Packages.props` (Central Package Management)
+
+O resultado é **agrupado por pasta de projeto**: manifestos na mesma pasta formam um único projeto; arquivos `.csproj` aninhados são agrupados na pasta do `Directory.Packages.props` mais próximo. Cada projeto lista manifestos e ecossistemas. Falhas em um projeto não interrompem os demais: ele fica com semáforo `erro` e a mensagem registrada.
+
+## Sugestões de reparo e severidade
+
+Para cada pacote vulnerável o relatório mostra:
+
+- **Versão atual**
+- **Versão segura sugerida** (extraída de `affected[].ranges[].events[].fixed` quando existe correção publicada)
+- **Comando de atualização** conforme o ecossistema:
+  - NPM: `npm install pacote@versao`
+  - PyPI: `pip install pacote==versao`
+  - NuGet: `dotnet add package Pacote --version versao`
+- **Sem correção publicada** (`sem_correcao_publicada: true`) com mitigação genérica quando a OSV não informa versão corrigida
+
+Quando um pacote tem várias vulnerabilidades, a versão segura sugerida é a maior entre as versões corrigidas necessárias para resolver todas elas. A ordenação considera severidade/CVSS da OSV (CVSS v2/v3/v4) e, como fallback, `database_specific.severity`.
+
+## Arquitetura
+
+```
+vigia-supply-chain/
+├── cmd/vigia/
+│   └── main.go          # CLI: -projeto, -json, -recursivo, -html, -web e subcomando corrigir
+├── internal/analise/
+│   ├── analise.go       # orquestração (inventário + OSV + relatório)
+│   └── varredura.go     # varredura recursiva, agrupamento, totais e progresso
+├── internal/corrigir/
+│   ├── corrigir.go      # plano de correção e classificação da mudança
+│   ├── executar.go      # aplicação segura (guarda Git, exec tipado, reescrita requirements)
+│   ├── comparar.go      # comparativo antes/depois
+│   └── html.go          # relatório HTML de correção
+├── internal/descoberta/
+│   └── descoberta.go    # descoberta recursiva, ignores e agrupamento por pasta
+├── internal/exportacao/
+│   └── exportacao.go    # HTML standalone da varredura e JSON
+├── internal/web/
+│   ├── web.go           # servidor local 127.0.0.1:8770, rotas e API JSON
+│   ├── index.html       # página única embutida (go:embed)
+│   ├── fs.go            # seletor de pastas lazy (API/contratos)
+│   ├── fs_windows.go    # enumeração rápida de unidades no Windows (Win32)
+│   └── fs_other.go      # fallback multiplataforma (Linux/macOS)
+├── internal/inventario/
+│   └── inventario.go    # package-lock.json, requirements.txt, NuGet (.csproj + CPM)
+├── internal/osv/
+│   ├── osv.go           # cliente OSV (querybatch + vulns) com cache em memória
+│   ├── reparo.go        # extração de versão corrigida (fixed)
+│   └── severidade.go    # severidade/CVSS
+├── internal/relatorio/
+│   └── relatorio.go     # semáforo, reparos, ordenação, terminal e JSON
+└── internal/versao/
+    ├── versao.go        # comparação de versões (semver/PEP 440)
+    └── mudanca.go       # classificação patch/minor/major/desconhecida
+```
 
 ## Como executar
 
@@ -222,20 +187,24 @@ endereço). A descoberta, o agrupamento e a exportação têm testes dedicados.
 # Build
 go build ./cmd/vigia
 
-# Execução com relatório no terminal
+# Analisar um projeto (terminal)
 vigia -projeto ./caminho/do/projeto
 
-# Execução com relatório em JSON
+# Analisar um projeto (JSON)
 vigia -projeto ./caminho/do/projeto -json
 
-# Varredura recursiva de uma pasta raiz (agrupada por projeto)
+# Varredura recursiva de uma pasta raiz
 vigia -projeto D:\projetos -recursivo
 
-# Varredura recursiva em JSON ou gravando relatório HTML standalone
+# Varredura recursiva em JSON ou HTML standalone
 vigia -projeto D:\projetos -recursivo -json
 vigia -projeto D:\projetos -recursivo -html relatorio.html
 
-# Painel web local em http://127.0.0.1:8770
+# Correção segura (dry-run / aplicar)
+vigia corrigir -projeto ./caminho/do/projeto
+vigia corrigir -projeto ./caminho/do/projeto -aplicar
+
+# Painel web local
 vigia -web
 
 # Testes
@@ -246,3 +215,21 @@ go vet ./...
 ```
 
 Não há segredos nem chaves de API necessários. A API OSV é pública e gratuita.
+
+## Roadmap
+
+- [x] Inventário NPM/PyPI/NuGet (`package-lock.json`, `requirements.txt`, `packages.lock.json`, `.csproj`, CPM)
+- [x] Consulta OSV com cache em memória e extração de versão corrigida/severidade
+- [x] Semáforo (verde/amarelo/vermelho/inconclusivo)
+- [x] Sugestões de reparo e ordenação por severidade
+- [x] Varredura recursiva agrupada por projeto com progresso
+- [x] Exportação HTML standalone (imprimível para PDF) e JSON
+- [x] Painel web local (`-web` em `127.0.0.1:8770`)
+- [x] Subcomando `corrigir` com dry-run por padrão, guarda Git, execução tipada sem shell, re-scan e comparativo
+- [x] Correção segura para `requirements.txt` pinado simples (PyPI)
+- [x] Modal "Corrigir este projeto" no painel e seletor de pastas lazy nativo (Win32 rápido / multiplataforma)
+- [ ] Flag `-saida` para gravar relatório em arquivo no modo de análise simples
+- [ ] Suporte a `package.json`, `Pipfile.lock` e `poetry.lock`
+- [ ] Cache local persistente de consultas OSV
+- [ ] CI/CD (falhar no semáforo vermelho)
+- [ ] Integração com SBOM (CycloneDX / SPDX)

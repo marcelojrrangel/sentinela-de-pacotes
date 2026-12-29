@@ -311,7 +311,7 @@ func ImprimirTerminal(r *Relatorio) {
 	}
 	reset := "\033[0m"
 
-	fmt.Printf("%sVIGIA Supply Chain - Projeto: %s%s\n", cor, r.Projeto, reset)
+	fmt.Printf("%sSentinela de Pacotes - Projeto: %s%s\n", cor, r.Projeto, reset)
 	fmt.Printf("%sSemaforo: %s%s | Total de vulnerabilidades: %d\n", cor, r.Semaforo, reset, r.TotalVulns)
 
 	vulneraveis := 0

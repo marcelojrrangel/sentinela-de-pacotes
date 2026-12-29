@@ -64,7 +64,7 @@ func ProjetoCorrecaoDeComparativo(nome, caminho string, c Comparativo) ProjetoCo
 // GerarHTML gera um relatorio HTML standalone (sem deps externas) para correcao.
 func GerarHTML(r RelatorioCorrecao) (string, error) {
 	if strings.TrimSpace(r.Titulo) == "" {
-		r.Titulo = "VIGIA Supply Chain - Relatorio de Correcao"
+		r.Titulo = "Sentinela de Pacotes - Relatorio de Correcao"
 	}
 	if strings.TrimSpace(r.GeradoEm) == "" {
 		r.GeradoEm = time.Now().Format("2006-01-02 15:04:05")

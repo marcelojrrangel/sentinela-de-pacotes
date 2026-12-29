@@ -138,7 +138,7 @@ func TestPaginaInicialEmbutida(t *testing.T) {
 
 	corpo := rec.Body.String()
 	for _, marcador := range []string{
-		"Vigia Supply Chain",
+		"Sentinela de Pacotes",
 		"Varrer projetos",
 		"id=\"form-scan\"",
 		"id=\"caminho\"",
@@ -543,7 +543,7 @@ func TestVarreduraRecursivaAgrupadaEExportacao(t *testing.T) {
 	pagina := recHTML.Body.String()
 	for _, trecho := range []string{
 		"<!DOCTYPE html>",
-		"Vigia Supply Chain",
+		"Sentinela de Pacotes",
 		"@media print",
 		"window.print()",
 		"app-a",
@@ -896,7 +896,7 @@ func TestCorrigirAplicarJobEHTML(t *testing.T) {
 		t.Errorf("Content-Type HTML = %q", ct)
 	}
 	pagina := recHTML.Body.String()
-	for _, trecho := range []string{"VIGIA Supply Chain", "lodash", "aplicado"} {
+	for _, trecho := range []string{"Sentinela de Pacotes", "lodash", "aplicado"} {
 		if !strings.Contains(pagina, trecho) {
 			t.Errorf("HTML nao contem %q", trecho)
 		}

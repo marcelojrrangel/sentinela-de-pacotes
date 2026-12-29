@@ -82,7 +82,7 @@ func TestHTMLStandaloneImprimivelEEscapado(t *testing.T) {
 	for _, trecho := range []string{
 		"<!DOCTYPE html>",
 		`<html lang="pt-BR">`,
-		"Vigia Supply Chain",
+		"Sentinela de Pacotes",
 		"@media print",
 		"window.print()",
 		"Imprimir / Salvar PDF",

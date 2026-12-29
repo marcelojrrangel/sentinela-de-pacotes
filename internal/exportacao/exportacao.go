@@ -131,7 +131,7 @@ const modeloHTML = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Relatório Vigia Supply Chain - {{.Raiz}}</title>
+<title>Relatório Sentinela de Pacotes - {{.Raiz}}</title>
 <style>
   :root {
     --text: #172033;
@@ -402,7 +402,7 @@ const modeloHTML = `<!DOCTYPE html>
   </section>
   {{end}}
 
-  <footer class="rodape">Vigia Supply Chain &middot; relatório local &middot; sem segredos</footer>
+  <footer class="rodape">Sentinela de Pacotes &middot; relatório local &middot; sem segredos</footer>
 </div>
 </body>
 </html>

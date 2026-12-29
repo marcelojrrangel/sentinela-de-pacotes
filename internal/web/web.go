@@ -1,4 +1,4 @@
-// Package web expoe o painel local do Vigia Supply Chain.
+// Package web expoe o painel local do Sentinela de Pacotes.
 // O servidor escuta exclusivamente em 127.0.0.1:8770 e reutiliza o nucleo de
 // analise para projetos unicos e para a varredura recursiva de uma pasta raiz.
 package web
@@ -614,9 +614,9 @@ func (h *Handler) iniciarCorrecao(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) executarCorrecao(t *corrigirTrabalho) {
-	relCorrecao := &corrigir.RelatorioCorrecao{Titulo: "VIGIA Supply Chain - Relatorio de Correcao"}
+	relCorrecao := &corrigir.RelatorioCorrecao{Titulo: "Sentinela de Pacotes - Relatorio de Correcao"}
 	if t.recursivo {
-		relCorrecao.Titulo = "VIGIA Supply Chain - Relatorio de Correcao (recursivo)"
+		relCorrecao.Titulo = "Sentinela de Pacotes - Relatorio de Correcao (recursivo)"
 	}
 
 	var projetos []analise.ProjetoVarredura

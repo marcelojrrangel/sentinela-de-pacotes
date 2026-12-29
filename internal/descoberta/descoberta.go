@@ -1,4 +1,4 @@
-// Package descoberta encontra recursivamente projetos suportados pelo Vigia
+// Package descoberta encontra recursivamente projetos suportados pelo Sentinela de Pacotes
 // a partir de uma pasta raiz, respeitando diretorios ignorados e agrupando o
 // resultado por pasta de projeto.
 package descoberta
@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-// Tipos de manifesto reconhecidos pelo Vigia.
+// Tipos de manifesto reconhecidos pelo Sentinela de Pacotes.
 const (
 	TipoNPM       = "npm"        // package-lock.json
 	TipoPyPI      = "pypi"       // requirements.txt
