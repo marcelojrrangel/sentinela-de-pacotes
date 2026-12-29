@@ -216,6 +216,21 @@
     max-width: 1000px;
   }
 
+  .field-help {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--muted);
+    font-family: var(--sans);
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .field-help-inline { margin-top: 2px; }
+  .btn-with-help { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .btn-with-help .btn-acao, .btn-with-help button { align-self: flex-start; }
+
   .progress { margin-top: 16px; }
   .progress[hidden] { display: none; }
 
@@ -861,9 +876,10 @@
     color: var(--text); font-family: var(--mono); font-size: 13px; outline: none;
   }
   .corrigir-field input[type="text"]:focus { border-color: rgba(56,189,248,.75); box-shadow: 0 0 0 3px rgba(56,189,248,.16); }
-  .corrigir-checks { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
-  .corrigir-checks label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
-  .corrigir-checks input[type="checkbox"] { accent-color: #22d3ee; width: 16px; height: 16px; }
+  .corrigir-checks { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+  .corrigir-check { display: flex; flex-direction: column; gap: 2px; min-width: 180px; max-width: 320px; }
+  .corrigir-check label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .corrigir-checks input[type="checkbox"] { accent-color: #22d3ee; width: 16px; height: 16px; flex: 0 0 auto; }
   .corrigir-acoes { display: flex; gap: 10px; flex-wrap: wrap; }
   .btn-acao.perigo { border-color: rgba(251,146,60,.45); background: rgba(251,146,60,.12); color: #fed7aa; }
   .btn-acao.perigo:hover { background: rgba(251,146,60,.22); border-color: rgba(251,146,60,.8); }
@@ -934,13 +950,18 @@
 <main id="conteudo">
   <section class="panel console" aria-label="Varredura recursiva">
     <form id="form-scan" class="scan-form" autocomplete="off" novalidate>
-      <label for="caminho">Pasta raiz para varredura recursiva</label>
+      <label for="caminho">Pasta raiz para varredura recursiva
+        <small class="field-help">Caminho da pasta do projeto ou da raiz que contém vários projetos.</small>
+      </label>
       <div class="input-row">
-        <input id="caminho" name="caminho" type="text" placeholder="Ex.: D:\projetos ou /home/usuario/projetos" spellcheck="false" autocapitalize="off" autofocus>
-        <button id="btn-escanear" type="submit">
-          <span class="btn-spinner" aria-hidden="true"></span>
-          <span id="btn-texto">Varrer projetos</span>
-        </button>
+        <input id="caminho" name="caminho" type="text" title="Informe a pasta raiz para descobrir e analisar projetos" placeholder="Ex.: D:\projetos ou /home/usuario/projetos" spellcheck="false" autocapitalize="off" autofocus>
+        <div class="btn-with-help">
+          <button id="btn-escanear" type="submit" title="Descobre projetos na pasta e consulta vulnerabilidades na OSV">
+            <span class="btn-spinner" aria-hidden="true"></span>
+            <span id="btn-texto">Varrer projetos</span>
+          </button>
+          <small class="field-help">Busca recursiva e analisa os manifestos suportados.</small>
+        </div>
       </div>
       <p class="hint">Descobre projetos recursivamente ignorando .git, node_modules, bin, obj, .vs, venv, .venv, Library e testdata. Detecta package-lock.json, requirements.txt, packages.lock.json e .csproj / Directory.Packages.props (CPM), consulta a base p&uacute;blica OSV e agrupa o resultado por pasta de projeto. Sem chaves de API e sem enviar c&oacute;digo-fonte.</p>
     </form>
@@ -1004,8 +1025,14 @@
   <section id="toolbar-export" class="panel toolbar" aria-label="Exportacao do relatorio" hidden>
     <div id="toolbar-info" class="toolbar-info">Exporte o relat&oacute;rio da varredura conclu&iacute;da.</div>
     <div class="toolbar-acoes">
-      <a id="btn-export-html" class="btn-acao primario" href="#" target="_blank" rel="noopener" aria-disabled="true">Exportar HTML (PDF)</a>
-      <a id="btn-export-json" class="btn-acao" href="#" aria-disabled="true">Baixar JSON</a>
+      <div class="btn-with-help">
+        <a id="btn-export-html" class="btn-acao primario" href="#" target="_blank" rel="noopener" aria-disabled="true" title="Abre o relatório da varredura em HTML para visualizar ou salvar em PDF">Exportar HTML (PDF)</a>
+        <small class="field-help">Abre o relatório para impressão ou PDF.</small>
+      </div>
+      <div class="btn-with-help">
+        <a id="btn-export-json" class="btn-acao" href="#" aria-disabled="true" title="Baixa o resultado da varredura em formato JSON">Baixar JSON</a>
+        <small class="field-help">Baixa os dados brutos da varredura.</small>
+      </div>
     </div>
   </section>
 
@@ -1020,19 +1047,39 @@
     <div class="corrigir-form">
       <div class="corrigir-row">
         <div class="corrigir-field">
-          <label for="corrigir-projeto">Projeto (ou raiz)</label>
-          <input id="corrigir-projeto" type="text" placeholder="Ex.: D:\projetos\meu-projeto" spellcheck="false" autocapitalize="off">
+          <label for="corrigir-projeto">Projeto (ou raiz)
+            <small class="field-help">Caminho da pasta do projeto ou da raiz quando usar o modo recursivo.</small>
+          </label>
+          <input id="corrigir-projeto" type="text" title="Caminho da pasta do projeto ou raiz para corrigir" placeholder="Ex.: D:\projetos\meu-projeto" spellcheck="false" autocapitalize="off">
         </div>
       </div>
       <div class="corrigir-checks">
-        <label><input id="corrigir-recursivo" type="checkbox"> Recursivo</label>
-        <label><input id="corrigir-major" type="checkbox"> Incluir major</label>
-        <label><input id="corrigir-forcar" type="checkbox"> Forcar com Git sujo</label>
+        <div class="corrigir-check">
+          <label for="corrigir-recursivo"><input id="corrigir-recursivo" type="checkbox"> Recursivo</label>
+          <small class="field-help">Varre subpastas buscando projetos.</small>
+        </div>
+        <div class="corrigir-check">
+          <label for="corrigir-major"><input id="corrigir-major" type="checkbox"> Incluir major</label>
+          <small class="field-help">Inclui atualizações major/0.x/desconhecidas que podem quebrar o código.</small>
+        </div>
+        <div class="corrigir-check">
+          <label for="corrigir-forcar"><input id="corrigir-forcar" type="checkbox"> Forçar com Git sujo</label>
+          <small class="field-help">Ignora a trava de segurança quando há alterações não commitadas ou sem repo Git.</small>
+        </div>
       </div>
       <div class="corrigir-acoes">
-        <button id="btn-plano" class="btn-acao" type="button">Simular plano (dry-run)</button>
-        <button id="btn-aplicar" class="btn-acao perigo" type="button">Aplicar corre&ccedil;&otilde;es</button>
-        <a id="btn-corrigir-html" class="btn-acao primario" href="#" target="_blank" rel="noopener" aria-disabled="true">Abrir relat&oacute;rio HTML</a>
+        <div class="btn-with-help">
+          <button id="btn-plano" class="btn-acao" type="button" title="Simula o plano de correção sem alterar arquivos">Simular plano (dry-run)</button>
+          <small class="field-help">Mostra o que seria feito, sem alterar arquivos.</small>
+        </div>
+        <div class="btn-with-help">
+          <button id="btn-aplicar" class="btn-acao perigo" type="button" title="Aplica as correções e faz nova varredura para comparar">Aplicar corre&ccedil;&otilde;es</button>
+          <small class="field-help">Executa as atualizações e re-escaneia.</small>
+        </div>
+        <div class="btn-with-help">
+          <a id="btn-corrigir-html" class="btn-acao primario" href="#" target="_blank" rel="noopener" aria-disabled="true" title="Abre o relatório HTML da correção aplicada">Abrir relat&oacute;rio HTML</a>
+          <small class="field-help">Abre o relatório da última correção.</small>
+        </div>
       </div>
       <div id="corrigir-status" class="corrigir-status" aria-live="polite"></div>
     </div>
@@ -1345,6 +1392,7 @@
       wrap.appendChild(el("code", "", p.comando_atualizacao));
       var copiar = el("button", "btn-copiar", "Copiar");
       copiar.type = "button";
+      copiar.title = "Copia o comando de atualização para a área de transferência";
       copiar.setAttribute("aria-label", "Copiar comando para " + (p.nome || "pacote"));
       copiar.addEventListener("click", function () { copiarTexto(p.comando_atualizacao, copiar); });
       wrap.appendChild(copiar);
@@ -1420,6 +1468,7 @@
 
     var toggle = el("button", "projeto-toggle");
     toggle.type = "button";
+    toggle.title = "Expandir ou recolher os detalhes deste projeto";
     toggle.setAttribute("aria-expanded", "false");
 
     var sinal = el("span", "projeto-sinal");
@@ -1851,7 +1900,7 @@
     var msg = "Aplicar correções em:\n" + projeto + "\n\n" +
       "Recursivo: " + (corrRecursivo.checked ? "sim" : "não") + "\n" +
       "Incluir major: " + (corrMajor.checked ? "sim" : "não") + "\n" +
-      "Forcar com Git sujo: " + (corrForcar.checked ? "sim" : "não") + "\n\n" +
+      "Forçar com Git sujo: " + (corrForcar.checked ? "sim" : "não") + "\n\n" +
       "Isso pode alterar arquivos do projeto. Continuar?";
     if (!window.confirm(msg)) return;
 
