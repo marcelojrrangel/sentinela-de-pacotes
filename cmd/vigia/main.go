@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -13,6 +14,7 @@ import (
 	"github.com/marcelojrrangel/vigia-supply-chain/internal/corrigir"
 	"github.com/marcelojrrangel/vigia-supply-chain/internal/exportacao"
 	"github.com/marcelojrrangel/vigia-supply-chain/internal/inventario"
+	"github.com/marcelojrrangel/vigia-supply-chain/internal/osv"
 	"github.com/marcelojrrangel/vigia-supply-chain/internal/relatorio"
 	"github.com/marcelojrrangel/vigia-supply-chain/internal/web"
 )
@@ -80,7 +82,9 @@ func executarCorrigir(args []string) {
 	fs := flag.NewFlagSet("corrigir", flag.ExitOnError)
 	projeto := fs.String("projeto", "", "caminho do diretorio do projeto")
 	incluirMajor := fs.Bool("incluir-major", false, "inclui correcoes major/desconhecida no plano")
-	jsonSaida := fs.Bool("json", false, "imprime o plano em JSON")
+	jsonSaida := fs.Bool("json", false, "imprime o plano (ou comparativo) em JSON")
+	aplicar := fs.Bool("aplicar", false, "aplica as correcoes do plano (padrao: dry-run)")
+	forcar := fs.Bool("forcar", false, "ignora arvore git suja ao aplicar")
 	fs.Parse(args)
 
 	if *projeto == "" {
@@ -94,7 +98,8 @@ func executarCorrigir(args []string) {
 		os.Exit(1)
 	}
 
-	resultado, err := analise.Analisar(*projeto, nil)
+	client := osv.NewClient()
+	resultado, err := analise.Analisar(*projeto, client)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "erro ao analisar projeto: %v\n", err)
 		os.Exit(1)
@@ -105,17 +110,63 @@ func executarCorrigir(args []string) {
 
 	plano := corrigir.Plano(resultado.Relatorio, inv, corrigir.Opcoes{IncluirMajor: *incluirMajor})
 
-	if *jsonSaida {
-		enc := json.NewEncoder(os.Stdout)
-		enc.SetIndent("", "  ")
-		if err := enc.Encode(plano); err != nil {
-			fmt.Fprintf(os.Stderr, "erro ao gerar JSON: %v\n", err)
-			os.Exit(1)
+	if !*aplicar {
+		if *jsonSaida {
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetIndent("", "  ")
+			if err := enc.Encode(plano); err != nil {
+				fmt.Fprintf(os.Stderr, "erro ao gerar JSON: %v\n", err)
+				os.Exit(1)
+			}
+			return
 		}
+		imprimirPlanoCorrigir(plano)
 		return
 	}
 
-	imprimirPlanoCorrigir(plano)
+	resExec, errExec := corrigir.Executar(context.Background(), plano, corrigir.OpcoesExec{Forcar: *forcar})
+	if errExec != nil {
+		// Bloqueio da guarda Git: nenhum comando de correcao foi executado.
+		if *jsonSaida {
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetIndent("", "  ")
+			_ = enc.Encode(map[string]any{
+				"erro":       errExec.Error(),
+				"resultados": resExec,
+			})
+		} else {
+			fmt.Fprintf(os.Stderr, "erro: %v\n", errExec)
+		}
+		os.Exit(2)
+	}
+
+	depois, err := analise.Analisar(*projeto, client)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "erro ao reanalisar projeto apos correcao: %v\n", err)
+		os.Exit(1)
+	}
+	for _, aviso := range depois.Avisos {
+		fmt.Fprintf(os.Stderr, "aviso: %s\n", aviso)
+	}
+
+	comparativo := corrigir.Comparar(resultado.Relatorio, depois.Relatorio, resExec.Acoes)
+
+	if *jsonSaida {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(comparativo); err != nil {
+			fmt.Fprintf(os.Stderr, "erro ao gerar JSON: %v\n", err)
+			os.Exit(1)
+		}
+	} else {
+		imprimirComparativoCorrigir(comparativo)
+	}
+
+	for _, a := range resExec.Acoes {
+		if a.Status == corrigir.StatusErro {
+			os.Exit(1)
+		}
+	}
 }
 
 func imprimirPlanoCorrigir(plano []corrigir.Acao) {
@@ -134,6 +185,55 @@ func imprimirPlanoCorrigir(plano []corrigir.Acao) {
 			fmt.Printf("   Motivo: %s\n", a.Motivo)
 		}
 	}
+}
+
+func imprimirComparativoCorrigir(c corrigir.Comparativo) {
+	fmt.Println("VIGIA Supply Chain - Correcao aplicada (antes/depois)")
+	fmt.Printf("Semaforo: %s -> %s\n", c.SemaforoAntes, c.SemaforoDepois)
+	fmt.Printf("Vulnerabilidades: %d -> %d (delta %d)\n", totalVulnsRel(c.Antes), totalVulnsRel(c.Depois), c.DeltaVulns)
+	fmt.Printf("Pacotes vulneraveis: %d -> %d (delta %d)\n", pacotesVulneraveisRel(c.Antes), pacotesVulneraveisRel(c.Depois), c.DeltaPacotesVulneraveis)
+
+	aplicadas, erros, puladas, bloqueadas := 0, 0, 0, 0
+	for _, r := range c.Resultados {
+		switch r.Status {
+		case corrigir.StatusAplicado:
+			aplicadas++
+		case corrigir.StatusErro:
+			erros++
+		case corrigir.StatusBloqueado:
+			bloqueadas++
+		default:
+			puladas++
+		}
+	}
+	fmt.Printf("Acoes: %d (aplicadas=%d erros=%d puladas=%d bloqueadas=%d)\n\n", len(c.Resultados), aplicadas, erros, puladas, bloqueadas)
+
+	for i, r := range c.Resultados {
+		fmt.Printf("%d. [%s] %s@%s -> %s (%s)\n", i+1, r.Status, r.Acao.Nome, r.Acao.De, r.Acao.Para, r.Acao.Ecossistema)
+		if r.Mensagem != "" {
+			fmt.Printf("   Mensagem: %s\n", r.Mensagem)
+		}
+	}
+}
+
+func totalVulnsRel(r *relatorio.Relatorio) int {
+	if r == nil {
+		return 0
+	}
+	return r.TotalVulns
+}
+
+func pacotesVulneraveisRel(r *relatorio.Relatorio) int {
+	if r == nil {
+		return 0
+	}
+	n := 0
+	for _, p := range r.Pacotes {
+		if len(p.Vulnerabilidades) > 0 {
+			n++
+		}
+	}
+	return n
 }
 
 func executarVarreduraRecursiva(raiz string, imprimirJSON bool, htmlSaida string) {
