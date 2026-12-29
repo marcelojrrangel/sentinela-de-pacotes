@@ -85,11 +85,20 @@ func executarCorrigir(args []string) {
 	jsonSaida := fs.Bool("json", false, "imprime o plano (ou comparativo) em JSON")
 	aplicar := fs.Bool("aplicar", false, "aplica as correcoes do plano (padrao: dry-run)")
 	forcar := fs.Bool("forcar", false, "ignora arvore git suja ao aplicar")
+	htmlSaida := fs.String("html", "", "arquivo de saida para relatorio HTML do comparativo")
+	recursivo := fs.Bool("recursivo", false, "varre recursivamente a raiz e corrige projeto a projeto")
 	fs.Parse(args)
 
 	if *projeto == "" {
 		fmt.Fprintln(os.Stderr, "erro: informe -projeto <caminho>")
 		os.Exit(2)
+	}
+
+	client := osv.NewClient()
+
+	if *recursivo {
+		executarCorrigirRecursivo(*projeto, client, *incluirMajor, *aplicar, *forcar, *jsonSaida, *htmlSaida)
+		return
 	}
 
 	inv, err := inventario.Ler(*projeto)
@@ -98,7 +107,6 @@ func executarCorrigir(args []string) {
 		os.Exit(1)
 	}
 
-	client := osv.NewClient()
 	resultado, err := analise.Analisar(*projeto, client)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "erro ao analisar projeto: %v\n", err)
@@ -151,6 +159,23 @@ func executarCorrigir(args []string) {
 
 	comparativo := corrigir.Comparar(resultado.Relatorio, depois.Relatorio, resExec.Acoes)
 
+	if *htmlSaida != "" {
+		relHTML := corrigir.RelatorioCorrecao{
+			Titulo:   "VIGIA Supply Chain - Relatorio de Correcao",
+			Projetos: []corrigir.ProjetoCorrecao{corrigir.ProjetoCorrecaoDeComparativo("", *projeto, comparativo)},
+		}
+		pagina, err := corrigir.GerarHTML(relHTML)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "erro ao gerar HTML: %v\n", err)
+			os.Exit(1)
+		}
+		if err := os.WriteFile(*htmlSaida, []byte(pagina), 0o644); err != nil {
+			fmt.Fprintf(os.Stderr, "erro ao gravar HTML em %s: %v\n", *htmlSaida, err)
+			os.Exit(1)
+		}
+		fmt.Fprintf(os.Stderr, "Relatorio HTML gravado em: %s\n", *htmlSaida)
+	}
+
 	if *jsonSaida {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
@@ -166,6 +191,166 @@ func executarCorrigir(args []string) {
 		if a.Status == corrigir.StatusErro {
 			os.Exit(1)
 		}
+	}
+}
+
+func executarCorrigirRecursivo(raiz string, client *osv.Cliente, incluirMajor, aplicar, forcar, jsonSaida bool, htmlSaida string) {
+	var ultimoAtual string
+	var totalProjetos int
+	var mostrouProgresso bool
+	antes, err := analise.AnalisarRaiz(raiz, client, func(p analise.Progresso) {
+		if p.Fase == analise.FaseAnalise && p.Atual != "" && p.Atual != ultimoAtual {
+			ultimoAtual = p.Atual
+			totalProjetos = p.Total
+			mostrouProgresso = true
+			fmt.Fprintf(os.Stderr, "\rAnalisando %d/%d: %s", p.Analisados+1, p.Total, p.Atual)
+		}
+	})
+	if mostrouProgresso {
+		if err != nil {
+			fmt.Fprintln(os.Stderr)
+		} else {
+			fmt.Fprintf(os.Stderr, "\rAnalisados %d/%d projetos%s\n", totalProjetos, totalProjetos, strings.Repeat(" ", 20))
+		}
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "erro ao varrer recursivamente: %v\n", err)
+		os.Exit(1)
+	}
+	for _, aviso := range antes.Avisos {
+		fmt.Fprintf(os.Stderr, "aviso: %s\n", aviso)
+	}
+
+	type resultadoProjeto struct {
+		Nome        string                 `json:"nome"`
+		Caminho     string                 `json:"caminho"`
+		Plano       []corrigir.Acao        `json:"plano,omitempty"`
+		Comparativo *corrigir.Comparativo  `json:"comparativo,omitempty"`
+		Erro        string                 `json:"erro,omitempty"`
+	}
+
+	var resultados []resultadoProjeto
+	var projetosHTML []corrigir.ProjetoCorrecao
+	houveErro := false
+
+	for _, p := range antes.Projetos {
+		rp := resultadoProjeto{Nome: p.Nome, Caminho: p.Caminho}
+		if p.Erro != "" {
+			rp.Erro = "analise inicial falhou: " + p.Erro
+			resultados = append(resultados, rp)
+			projetosHTML = append(projetosHTML, corrigir.ProjetoCorrecao{Nome: p.Nome, Caminho: p.Caminho, Erro: rp.Erro})
+			houveErro = true
+			fmt.Fprintf(os.Stderr, "aviso: pulando %s: %s\n", p.Caminho, p.Erro)
+			continue
+		}
+
+		relAntes := relatorioDeProjetoVarredura(p)
+		inv, err := inventario.Ler(p.Caminho)
+		if err != nil {
+			rp.Erro = "erro ao ler inventario: " + err.Error()
+			resultados = append(resultados, rp)
+			projetosHTML = append(projetosHTML, corrigir.ProjetoCorrecao{Nome: p.Nome, Caminho: p.Caminho, Erro: rp.Erro, SemaforoAntes: p.Semaforo, VulnsAntes: p.TotalVulnerabilidades, PacotesVulneraveisAntes: p.TotalPacotesVulneraveis})
+			houveErro = true
+			fmt.Fprintf(os.Stderr, "aviso: %s: %v\n", p.Caminho, err)
+			continue
+		}
+
+		plano := corrigir.Plano(relAntes, inv, corrigir.Opcoes{IncluirMajor: incluirMajor})
+		rp.Plano = plano
+
+		if !aplicar {
+			resultados = append(resultados, rp)
+			if !jsonSaida {
+				fmt.Printf("\n== Projeto: %s ==\n", p.Caminho)
+				imprimirPlanoCorrigir(plano)
+			}
+			continue
+		}
+
+		resExec, errExec := corrigir.Executar(context.Background(), plano, corrigir.OpcoesExec{Forcar: forcar})
+		if errExec != nil {
+			// Bloqueio global do projeto (ex: git sujo). Registra e segue para proximo projeto.
+			comp := corrigir.Comparar(relAntes, relAntes, resExec.Acoes)
+			rp.Comparativo = &comp
+			rp.Erro = errExec.Error()
+			resultados = append(resultados, rp)
+			projetosHTML = append(projetosHTML, corrigir.ProjetoCorrecaoDeComparativo(p.Nome, p.Caminho, comp))
+			houveErro = true
+			fmt.Fprintf(os.Stderr, "aviso: %s: %v\n", p.Caminho, errExec)
+			continue
+		}
+
+		depoisRes, err := analise.Analisar(p.Caminho, client)
+		if err != nil {
+			rp.Erro = "erro ao reanalisar apos correcao: " + err.Error()
+			comp := corrigir.Comparar(relAntes, nil, resExec.Acoes)
+			rp.Comparativo = &comp
+			resultados = append(resultados, rp)
+			projetosHTML = append(projetosHTML, corrigir.ProjetoCorrecaoDeComparativo(p.Nome, p.Caminho, comp))
+			houveErro = true
+			fmt.Fprintf(os.Stderr, "aviso: %s: %v\n", p.Caminho, err)
+			continue
+		}
+		for _, aviso := range depoisRes.Avisos {
+			fmt.Fprintf(os.Stderr, "aviso: %s\n", aviso)
+		}
+
+		comp := corrigir.Comparar(relAntes, depoisRes.Relatorio, resExec.Acoes)
+		rp.Comparativo = &comp
+		resultados = append(resultados, rp)
+		projetosHTML = append(projetosHTML, corrigir.ProjetoCorrecaoDeComparativo(p.Nome, p.Caminho, comp))
+
+		for _, a := range resExec.Acoes {
+			if a.Status == corrigir.StatusErro {
+				houveErro = true
+				break
+			}
+		}
+
+		if !jsonSaida {
+			fmt.Printf("\n== Projeto: %s ==\n", p.Caminho)
+			imprimirComparativoCorrigir(comp)
+		}
+	}
+
+	if aplicar && htmlSaida != "" {
+		relHTML := corrigir.RelatorioCorrecao{
+			Titulo:   "VIGIA Supply Chain - Relatorio de Correcao (recursivo)",
+			Projetos: projetosHTML,
+		}
+		pagina, err := corrigir.GerarHTML(relHTML)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "erro ao gerar HTML: %v\n", err)
+			os.Exit(1)
+		}
+		if err := os.WriteFile(htmlSaida, []byte(pagina), 0o644); err != nil {
+			fmt.Fprintf(os.Stderr, "erro ao gravar HTML em %s: %v\n", htmlSaida, err)
+			os.Exit(1)
+		}
+		fmt.Fprintf(os.Stderr, "Relatorio HTML gravado em: %s\n", htmlSaida)
+	}
+
+	if jsonSaida {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(resultados); err != nil {
+			fmt.Fprintf(os.Stderr, "erro ao gerar JSON: %v\n", err)
+			os.Exit(1)
+		}
+	}
+
+	if houveErro {
+		os.Exit(1)
+	}
+}
+
+func relatorioDeProjetoVarredura(p analise.ProjetoVarredura) *relatorio.Relatorio {
+	pacotes := append([]relatorio.PacoteResumo(nil), p.Pacotes...)
+	return &relatorio.Relatorio{
+		Projeto:    p.Caminho,
+		Semaforo:   p.Semaforo,
+		Pacotes:    pacotes,
+		TotalVulns: p.TotalVulnerabilidades,
 	}
 }
 
