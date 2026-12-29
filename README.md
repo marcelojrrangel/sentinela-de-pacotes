@@ -45,7 +45,7 @@ vigia corrigir -projeto ./caminho/do/projeto -aplicar -incluir-major
 vigia corrigir -projeto ./caminho/do/projeto -aplicar -forcar
 
 # Corrigir recursivamente uma raiz (projeto a projeto)
-vigia corrigir -projeto D:\projetos -recursivo -aplicar
+vigia corrigir -projeto C:\seus-projetos -recursivo -aplicar
 
 # Saídas estruturadas
 vigia corrigir -projeto ./caminho/do/projeto -json
@@ -107,7 +107,7 @@ curl -s -X POST http://127.0.0.1:8770/api/analise \
 # varredura recursiva assíncrona (retorna 202 com id)
 curl -s -X POST http://127.0.0.1:8770/api/varrer \
   -H "Content-Type: application/json" \
-  -d '{"caminho":"D:\\projetos"}'
+  -d '{"caminho":"C:\\seus-projetos"}'
 
 # progresso/resultado e exportação
 curl -s http://127.0.0.1:8770/api/varrer/<id>
@@ -116,7 +116,7 @@ curl -s http://127.0.0.1:8770/api/varrer/<id>/html
 
 # seletor de pastas (lazy)
 curl -s http://127.0.0.1:8770/api/fs/unidades
-curl -s "http://127.0.0.1:8770/api/fs/listar?caminho=D:\\projetos&ocultas=0"
+curl -s "http://127.0.0.1:8770/api/fs/listar?caminho=C:\\seus-projetos&ocultas=0"
 ```
 
 ## Varredura recursiva e agrupamento
@@ -194,11 +194,11 @@ vigia -projeto ./caminho/do/projeto
 vigia -projeto ./caminho/do/projeto -json
 
 # Varredura recursiva de uma pasta raiz
-vigia -projeto D:\projetos -recursivo
+vigia -projeto C:\seus-projetos -recursivo
 
 # Varredura recursiva em JSON ou HTML standalone
-vigia -projeto D:\projetos -recursivo -json
-vigia -projeto D:\projetos -recursivo -html relatorio.html
+vigia -projeto C:\seus-projetos -recursivo -json
+vigia -projeto C:\seus-projetos -recursivo -html relatorio.html
 
 # Correção segura (dry-run / aplicar)
 vigia corrigir -projeto ./caminho/do/projeto

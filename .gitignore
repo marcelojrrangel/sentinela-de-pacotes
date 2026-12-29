@@ -29,3 +29,10 @@ coverage.txt
 .DS_Store
 Thumbs.db
 .env
+
+# Artefatos locais / relatórios gerados
+*.bak
+*.bak*
+relatorio*.html
+vigia-relatorio*.html
+vigia-relatorio*.json

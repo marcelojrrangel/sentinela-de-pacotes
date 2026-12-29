@@ -12,7 +12,7 @@ import (
 
 func varreduraExemplo() *analise.Varredura {
 	return &analise.Varredura{
-		Raiz:     `D:\projetos`,
+		Raiz:     `C:\projetos`,
 		Semaforo: relatorio.Amarelo,
 		Totais: analise.Totais{
 			Projetos:           2,
@@ -27,7 +27,7 @@ func varreduraExemplo() *analise.Varredura {
 		Projetos: []analise.ProjetoVarredura{
 			{
 				Nome:     `app<t>`,
-				Caminho:  `D:\projetos\app<t>`,
+				Caminho:  `C:\projetos\app<t>`,
 				Relativo: "app<t>",
 				Manifestos: []descoberta.Manifesto{
 					{Tipo: descoberta.TipoNPM, Caminho: "app<t>/package-lock.json"},
@@ -61,7 +61,7 @@ func varreduraExemplo() *analise.Varredura {
 			},
 			{
 				Nome:         "py-limpo",
-				Caminho:      `D:\projetos\py-limpo`,
+				Caminho:      `C:\projetos\py-limpo`,
 				Relativo:     "py-limpo",
 				Ecossistemas: []string{"pypi"},
 				Semaforo:     relatorio.Verde,
