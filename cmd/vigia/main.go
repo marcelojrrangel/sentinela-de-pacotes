@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -9,12 +10,19 @@ import (
 	"strings"
 
 	"github.com/marcelojrrangel/vigia-supply-chain/internal/analise"
+	"github.com/marcelojrrangel/vigia-supply-chain/internal/corrigir"
 	"github.com/marcelojrrangel/vigia-supply-chain/internal/exportacao"
+	"github.com/marcelojrrangel/vigia-supply-chain/internal/inventario"
 	"github.com/marcelojrrangel/vigia-supply-chain/internal/relatorio"
 	"github.com/marcelojrrangel/vigia-supply-chain/internal/web"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "corrigir" {
+		executarCorrigir(os.Args[2:])
+		return
+	}
+
 	projeto := flag.String("projeto", "", "caminho do diretorio do projeto (ou pasta raiz com -recursivo)")
 	jsonFlag := flag.Bool("json", false, "imprime o relatorio em JSON")
 	recursivo := flag.Bool("recursivo", false, "varredura recursiva a partir da pasta informada em -projeto")
@@ -66,6 +74,66 @@ func main() {
 	}
 
 	relatorio.ImprimirTerminal(resultado.Relatorio)
+}
+
+func executarCorrigir(args []string) {
+	fs := flag.NewFlagSet("corrigir", flag.ExitOnError)
+	projeto := fs.String("projeto", "", "caminho do diretorio do projeto")
+	incluirMajor := fs.Bool("incluir-major", false, "inclui correcoes major/desconhecida no plano")
+	jsonSaida := fs.Bool("json", false, "imprime o plano em JSON")
+	fs.Parse(args)
+
+	if *projeto == "" {
+		fmt.Fprintln(os.Stderr, "erro: informe -projeto <caminho>")
+		os.Exit(2)
+	}
+
+	inv, err := inventario.Ler(*projeto)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "erro ao ler inventario: %v\n", err)
+		os.Exit(1)
+	}
+
+	resultado, err := analise.Analisar(*projeto, nil)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "erro ao analisar projeto: %v\n", err)
+		os.Exit(1)
+	}
+	for _, aviso := range resultado.Avisos {
+		fmt.Fprintf(os.Stderr, "aviso: %s\n", aviso)
+	}
+
+	plano := corrigir.Plano(resultado.Relatorio, inv, corrigir.Opcoes{IncluirMajor: *incluirMajor})
+
+	if *jsonSaida {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(plano); err != nil {
+			fmt.Fprintf(os.Stderr, "erro ao gerar JSON: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	imprimirPlanoCorrigir(plano)
+}
+
+func imprimirPlanoCorrigir(plano []corrigir.Acao) {
+	fmt.Println("VIGIA Supply Chain - Plano de correcao (dry-run)")
+	fmt.Printf("Acoes: %d\n\n", len(plano))
+	if len(plano) == 0 {
+		fmt.Println("Nenhuma correcao sugerida.")
+		return
+	}
+	for i, a := range plano {
+		fmt.Printf("%d. [%s] %s@%s -> %s (%s) [%s]\n", i+1, a.Decisao, a.Nome, a.De, a.Para, a.Ecossistema, a.Mudanca)
+		if a.Bin != "" {
+			fmt.Printf("   Comando: %s %s\n", a.Bin, strings.Join(a.Args, " "))
+		}
+		if a.Motivo != "" {
+			fmt.Printf("   Motivo: %s\n", a.Motivo)
+		}
+	}
 }
 
 func executarVarreduraRecursiva(raiz string, imprimirJSON bool, htmlSaida string) {
