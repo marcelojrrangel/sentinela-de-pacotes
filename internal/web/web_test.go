@@ -151,6 +151,19 @@ func TestPaginaInicialEmbutida(t *testing.T) {
 		"Baixar JSON",
 		"Copiar",
 		"/api/varrer",
+		"Corrigir este projeto",
+		"id=\"modal-correcao\"",
+		"id=\"modal-correcao-fechar\"",
+		"id=\"modal-corrigir-projeto\"",
+		"id=\"modal-corrigir-recursivo\"",
+		"id=\"modal-corrigir-major\"",
+		"id=\"modal-corrigir-forcar\"",
+		"id=\"modal-btn-plano\"",
+		"id=\"modal-btn-aplicar\"",
+		"id=\"modal-btn-corrigir-html\"",
+		"id=\"modal-corrigir-status\"",
+		"abrirModalCorrecao",
+		"fecharModalCorrecao",
 	} {
 		if !strings.Contains(corpo, marcador) {
 			t.Errorf("pagina nao contem %q", marcador)
@@ -467,6 +480,12 @@ func TestVarreduraRecursivaAgrupadaEExportacao(t *testing.T) {
 	}
 	if p := porRel["api"]; p.Semaforo != relatorio.Verde || p.TotalPacotes != 1 || len(p.Ecossistemas) != 1 || p.Ecossistemas[0] != "pypi" {
 		t.Errorf("projeto api inesperado: %+v", p)
+	}
+	// A modal de correcao por projeto depende do caminho absoluto no payload.
+	for rel, p := range porRel {
+		if strings.TrimSpace(p.Caminho) == "" || !filepath.IsAbs(p.Caminho) {
+			t.Errorf("projeto %q deveria expor caminho absoluto, obteve %q", rel, p.Caminho)
+		}
 	}
 
 	// Exportacao JSON como download.
